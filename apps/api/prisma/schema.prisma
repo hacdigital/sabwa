@@ -1,0 +1,698 @@
+// Skema Prisma ini mencerminkan migrasi SQL di prisma/migrations (sumber kebenaran: SQL).
+// Constraint lanjutan (partial unique index, exclusion constraint, RLS, CHECK) hanya ada di SQL.
+// Terapkan skema dengan `prisma migrate deploy`. Jangan memakai `migrate dev` untuk menghasilkan ulang migrasi.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  PLATFORM_ADMIN
+  ADMIN
+  KEPSEK
+  GURU
+  SISWA
+
+  @@map("user_role")
+}
+
+enum Gender {
+  L
+  P
+
+  @@map("gender")
+}
+
+enum StudentStatus {
+  AKTIF
+  LULUS
+  PINDAH
+  NONAKTIF
+
+  @@map("student_status")
+}
+
+enum AttendanceStatus {
+  HADIR
+  SAKIT
+  IZIN
+  ALPA
+  TERLAMBAT
+  DINAS
+
+  @@map("attendance_status")
+}
+
+enum NotificationType {
+  DAILY_ABSENCE
+  LESSON_ABSENCE
+  DIGEST_ABSENCE
+
+  @@map("notification_type")
+}
+
+enum NotificationStatus {
+  PENDING
+  PROCESSING
+  SENT
+  DELIVERED
+  FAILED
+  CANCELLED
+
+  @@map("notification_status")
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  PAST_DUE
+  SUSPENDED
+  CANCELLED
+  EXPIRED
+
+  @@map("subscription_status")
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  EXPIRED
+
+  @@map("payment_status")
+}
+
+// ------------------------------------------------------------ PLATFORM
+
+model SubscriptionPlan {
+  id             String         @id @default(uuid()) @db.Uuid
+  code           String         @unique
+  name           String
+  priceIdr       Int            @default(0) @map("price_idr")
+  maxStudents    Int            @map("max_students")
+  maxUsers       Int            @map("max_users")
+  waQuotaMonthly Int            @default(0) @map("wa_quota_monthly")
+  features       Json           @default("{}")
+  isActive       Boolean        @default(true) @map("is_active")
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  subscriptions  Subscription[]
+
+  @@map("subscription_plans")
+}
+
+model Tenant {
+  id        String   @id @default(uuid()) @db.Uuid
+  slug      String   @unique
+  name      String
+  npsn      String?
+  address   String?
+  phone     String?
+  timezone  String   @default("Asia/Jakarta")
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  subscriptions Subscription[]
+  settings      SchoolSettings?
+
+  @@map("tenants")
+}
+
+model Subscription {
+  id               String             @id @default(uuid()) @db.Uuid
+  tenantId         String             @map("tenant_id") @db.Uuid
+  planId           String             @map("plan_id") @db.Uuid
+  status           SubscriptionStatus @default(TRIAL)
+  trialEndsAt      DateTime?          @map("trial_ends_at") @db.Timestamptz
+  currentPeriodEnd DateTime?          @map("current_period_end") @db.Timestamptz
+  createdAt        DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant   Tenant           @relation(fields: [tenantId], references: [id])
+  plan     SubscriptionPlan @relation(fields: [planId], references: [id])
+  payments Payment[]
+
+  @@map("subscriptions")
+}
+
+model SubscriptionEvent {
+  id         String              @id @default(uuid()) @db.Uuid
+  tenantId   String              @map("tenant_id") @db.Uuid
+  fromPlan   String?             @map("from_plan")
+  toPlan     String?             @map("to_plan")
+  fromStatus SubscriptionStatus? @map("from_status")
+  toStatus   SubscriptionStatus? @map("to_status")
+  actorId    String?             @map("actor_id") @db.Uuid
+  createdAt  DateTime            @default(now()) @map("created_at") @db.Timestamptz
+
+  @@map("subscription_events")
+}
+
+model Payment {
+  id             String        @id @default(uuid()) @db.Uuid
+  tenantId       String        @map("tenant_id") @db.Uuid
+  subscriptionId String?       @map("subscription_id") @db.Uuid
+  amountIdr      Int           @map("amount_idr")
+  status         PaymentStatus @default(PENDING)
+  provider       String        @default("manual")
+  providerRef    String?       @map("provider_ref")
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id])
+
+  @@map("payments")
+}
+
+model PlatformSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("platform_settings")
+}
+
+// ------------------------------------------------------------ PENGGUNA
+
+model User {
+  id                 String    @id @default(uuid()) @db.Uuid
+  tenantId           String?   @map("tenant_id") @db.Uuid
+  email              String
+  passwordHash       String    @map("password_hash")
+  fullName           String    @map("full_name")
+  role               UserRole
+  isActive           Boolean   @default(true) @map("is_active")
+  mustChangePassword Boolean   @default(false) @map("must_change_password")
+  lastLoginAt        DateTime? @map("last_login_at") @db.Timestamptz
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt          DateTime? @map("deleted_at") @db.Timestamptz
+
+  teacher TeacherProfile?
+
+  @@map("users")
+}
+
+model TeacherProfile {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  userId    String   @unique @map("user_id") @db.Uuid
+  nip       String?
+  phone     String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  user        User                 @relation(fields: [userId], references: [id])
+  assignments TeachingAssignment[]
+  homerooms   HomeroomAssignment[]
+
+  @@map("teacher_profiles")
+}
+
+// ------------------------------------------------------------ AKADEMIK
+
+model AcademicYear {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  name      String
+  startDate DateTime @map("start_date") @db.Date
+  endDate   DateTime @map("end_date") @db.Date
+  isActive  Boolean  @default(false) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  semesters Semester[]
+  classes   SchoolClass[]
+
+  @@unique([tenantId, name])
+  @@map("academic_years")
+}
+
+model Semester {
+  id             String   @id @default(uuid()) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  academicYearId String   @map("academic_year_id") @db.Uuid
+  name           String
+  startDate      DateTime @map("start_date") @db.Date
+  endDate        DateTime @map("end_date") @db.Date
+  isActive       Boolean  @default(false) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  academicYear AcademicYear @relation(fields: [academicYearId], references: [id])
+
+  @@unique([tenantId, academicYearId, name])
+  @@map("semesters")
+}
+
+model SchoolClass {
+  id             String   @id @default(uuid()) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  academicYearId String   @map("academic_year_id") @db.Uuid
+  name           String
+  gradeLevel     Int      @map("grade_level") @db.SmallInt
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  academicYear AcademicYear          @relation(fields: [academicYearId], references: [id])
+  enrollments  Enrollment[]
+  assignments  TeachingAssignment[]
+  homerooms    HomeroomAssignment[]
+
+  @@unique([tenantId, academicYearId, name])
+  @@map("school_classes")
+}
+
+model Subject {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  code      String
+  name      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  assignments TeachingAssignment[]
+
+  @@unique([tenantId, code])
+  @@map("subjects")
+}
+
+model StudentProfile {
+  id        String        @id @default(uuid()) @db.Uuid
+  tenantId  String        @map("tenant_id") @db.Uuid
+  userId    String?       @unique @map("user_id") @db.Uuid
+  nis       String?
+  nisn      String?
+  fullName  String        @map("full_name")
+  gender    Gender?
+  status    StudentStatus @default(AKTIF)
+  entryYear Int?          @map("entry_year") @db.SmallInt
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt DateTime?     @map("deleted_at") @db.Timestamptz
+
+  contacts    ParentContact[]
+  enrollments Enrollment[]
+
+  @@map("student_profiles")
+}
+
+model ParentContact {
+  id         String    @id @default(uuid()) @db.Uuid
+  tenantId   String    @map("tenant_id") @db.Uuid
+  studentId  String    @map("student_id") @db.Uuid
+  name       String
+  relation   String    @default("Orang tua")
+  phoneE164  String    @map("phone_e164")
+  isPrimary  Boolean   @default(false) @map("is_primary")
+  isVerified Boolean   @default(false) @map("is_verified")
+  waConsent  Boolean   @default(false) @map("wa_consent")
+  verifiedAt DateTime? @map("verified_at") @db.Timestamptz
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@map("parent_contacts")
+}
+
+model Enrollment {
+  id             String    @id @default(uuid()) @db.Uuid
+  tenantId       String    @map("tenant_id") @db.Uuid
+  studentId      String    @map("student_id") @db.Uuid
+  classId        String    @map("class_id") @db.Uuid
+  academicYearId String    @map("academic_year_id") @db.Uuid
+  startedAt      DateTime  @default(now()) @map("started_at") @db.Date
+  endedAt        DateTime? @map("ended_at") @db.Date
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  student StudentProfile @relation(fields: [studentId], references: [id])
+  class   SchoolClass    @relation(fields: [classId], references: [id])
+
+  @@map("enrollments")
+}
+
+model AcademicCalendar {
+  id        String  @id @default(uuid()) @db.Uuid
+  tenantId  String  @map("tenant_id") @db.Uuid
+  date      DateTime @db.Date
+  name      String
+  isHoliday Boolean @default(true) @map("is_holiday")
+
+  @@unique([tenantId, date, name])
+  @@map("academic_calendar")
+}
+
+// ------------------------------------------------------------ PENGAJARAN
+
+model TeachingAssignment {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  teacherId  String   @map("teacher_id") @db.Uuid
+  classId    String   @map("class_id") @db.Uuid
+  subjectId  String   @map("subject_id") @db.Uuid
+  semesterId String   @map("semester_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  teacher    TeacherProfile     @relation(fields: [teacherId], references: [id])
+  class      SchoolClass        @relation(fields: [classId], references: [id])
+  subject    Subject            @relation(fields: [subjectId], references: [id])
+  schedules  TeachingSchedule[]
+  categories GradeCategory[]
+
+  @@unique([classId, subjectId, semesterId])
+  @@map("teaching_assignments")
+}
+
+model TeachingSchedule {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  assignmentId String   @map("assignment_id") @db.Uuid
+  semesterId   String   @map("semester_id") @db.Uuid
+  teacherId    String   @map("teacher_id") @db.Uuid
+  classId      String   @map("class_id") @db.Uuid
+  subjectId    String   @map("subject_id") @db.Uuid
+  dayOfWeek    Int      @map("day_of_week") @db.SmallInt
+  startMin     Int      @map("start_min") @db.SmallInt
+  endMin       Int      @map("end_min") @db.SmallInt
+  room         String?
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  assignment TeachingAssignment @relation(fields: [assignmentId], references: [id])
+  sessions   LessonSession[]
+
+  @@map("teaching_schedules")
+}
+
+model ScheduleChange {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  scheduleId String   @map("schedule_id") @db.Uuid
+  actorId    String   @map("actor_id") @db.Uuid
+  action     String
+  before     Json?
+  after      Json?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@map("schedule_changes")
+}
+
+model HomeroomAssignment {
+  id             String    @id @default(uuid()) @db.Uuid
+  tenantId       String    @map("tenant_id") @db.Uuid
+  classId        String    @map("class_id") @db.Uuid
+  teacherId      String    @map("teacher_id") @db.Uuid
+  academicYearId String    @map("academic_year_id") @db.Uuid
+  validFrom      DateTime  @default(now()) @map("valid_from") @db.Date
+  validTo        DateTime? @map("valid_to") @db.Date
+  createdBy      String    @map("created_by") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  class   SchoolClass    @relation(fields: [classId], references: [id])
+  teacher TeacherProfile @relation(fields: [teacherId], references: [id])
+
+  @@map("homeroom_assignments")
+}
+
+// ------------------------------------------------------------ ABSENSI
+
+model TeacherAttendance {
+  id         String           @id @default(uuid()) @db.Uuid
+  tenantId   String           @map("tenant_id") @db.Uuid
+  teacherId  String           @map("teacher_id") @db.Uuid
+  date       DateTime         @db.Date
+  status     AttendanceStatus
+  note       String?
+  recordedBy String           @map("recorded_by") @db.Uuid
+  recordedAt DateTime         @default(now()) @map("recorded_at") @db.Timestamptz
+  updatedBy  String?          @map("updated_by") @db.Uuid
+  updatedAt  DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@unique([teacherId, date])
+  @@map("teacher_attendance")
+}
+
+model DailyAttendance {
+  id         String           @id @default(uuid()) @db.Uuid
+  tenantId   String           @map("tenant_id") @db.Uuid
+  studentId  String           @map("student_id") @db.Uuid
+  classId    String           @map("class_id") @db.Uuid
+  date       DateTime         @db.Date
+  status     AttendanceStatus
+  note       String?
+  recordedBy String           @map("recorded_by") @db.Uuid
+  recordedAt DateTime         @default(now()) @map("recorded_at") @db.Timestamptz
+  updatedBy  String?          @map("updated_by") @db.Uuid
+  updatedAt  DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@unique([studentId, date])
+  @@map("daily_attendance")
+}
+
+model LessonSession {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  scheduleId String   @map("schedule_id") @db.Uuid
+  classId    String   @map("class_id") @db.Uuid
+  subjectId  String   @map("subject_id") @db.Uuid
+  teacherId  String   @map("teacher_id") @db.Uuid
+  date       DateTime @db.Date
+  recordedBy String   @map("recorded_by") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  schedule TeachingSchedule @relation(fields: [scheduleId], references: [id])
+  records  LessonRecord[]
+
+  @@unique([scheduleId, date])
+  @@map("lesson_sessions")
+}
+
+model LessonRecord {
+  id        String           @id @default(uuid()) @db.Uuid
+  tenantId  String           @map("tenant_id") @db.Uuid
+  sessionId String           @map("session_id") @db.Uuid
+  studentId String           @map("student_id") @db.Uuid
+  status    AttendanceStatus
+  note      String?
+  updatedBy String           @map("updated_by") @db.Uuid
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  session LessonSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, studentId])
+  @@map("lesson_records")
+}
+
+model AttendanceRevision {
+  id         String            @id @default(uuid()) @db.Uuid
+  tenantId   String            @map("tenant_id") @db.Uuid
+  kind       String
+  recordId   String            @map("record_id") @db.Uuid
+  fromStatus AttendanceStatus? @map("from_status")
+  toStatus   AttendanceStatus  @map("to_status")
+  reason     String?
+  actorId    String            @map("actor_id") @db.Uuid
+  createdAt  DateTime          @default(now()) @map("created_at") @db.Timestamptz
+
+  @@map("attendance_revisions")
+}
+
+// ------------------------------------------------------------ NILAI
+
+model GradeCategory {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  assignmentId String   @map("assignment_id") @db.Uuid
+  name         String
+  kind         String   @default("TUGAS")
+  weight       Decimal  @db.Decimal(5, 2)
+  maxScore     Decimal  @default(100) @map("max_score") @db.Decimal(5, 2)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  assignment TeachingAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  records    GradeRecord[]
+
+  @@unique([assignmentId, name])
+  @@map("grade_categories")
+}
+
+model GradeRecord {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  categoryId String   @map("category_id") @db.Uuid
+  studentId  String   @map("student_id") @db.Uuid
+  score      Decimal  @db.Decimal(5, 2)
+  note       String?
+  updatedBy  String   @map("updated_by") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  category GradeCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([categoryId, studentId])
+  @@map("grade_records")
+}
+
+model GradeHistory {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  categoryId String   @map("category_id") @db.Uuid
+  studentId  String   @map("student_id") @db.Uuid
+  oldScore   Decimal? @map("old_score") @db.Decimal(5, 2)
+  newScore   Decimal  @map("new_score") @db.Decimal(5, 2)
+  actorId    String   @map("actor_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@map("grade_history")
+}
+
+// ------------------------------------------------------------ PENGATURAN & NOTIFIKASI
+
+model SchoolSettings {
+  tenantId             String   @id @map("tenant_id") @db.Uuid
+  notificationsEnabled Boolean  @default(false) @map("notifications_enabled")
+  dailyNotifEnabled    Boolean  @default(true) @map("daily_notif_enabled")
+  lessonNotifEnabled   Boolean  @default(true) @map("lesson_notif_enabled")
+  digestMode           Boolean  @default(true) @map("digest_mode")
+  sendTime             String   @default("17:00") @map("send_time")
+  requireVerifiedPhone Boolean  @default(true) @map("require_verified_phone")
+  maxAttempts          Int      @default(5) @map("max_attempts") @db.SmallInt
+  editWindowHours      Int      @default(24) @map("edit_window_hours") @db.SmallInt
+  gradeMin             Decimal  @default(0) @map("grade_min") @db.Decimal(5, 2)
+  gradeMax             Decimal  @default(100) @map("grade_max") @db.Decimal(5, 2)
+  absenceAlertPercent  Int      @default(10) @map("absence_alert_percent") @db.SmallInt
+  updatedAt            DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("school_settings")
+}
+
+model NotificationTemplate {
+  id        String           @id @default(uuid()) @db.Uuid
+  tenantId  String           @map("tenant_id") @db.Uuid
+  type      NotificationType
+  body      String
+  isActive  Boolean          @default(true) @map("is_active")
+  updatedAt DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@unique([tenantId, type])
+  @@map("notification_templates")
+}
+
+model NotificationQueue {
+  id                String             @id @default(uuid()) @db.Uuid
+  tenantId          String             @map("tenant_id") @db.Uuid
+  type              NotificationType
+  studentId         String             @map("student_id") @db.Uuid
+  parentContactId   String?            @map("parent_contact_id") @db.Uuid
+  sourceId          String?            @map("source_id") @db.Uuid
+  forDate           DateTime           @map("for_date") @db.Date
+  scheduledAt       DateTime           @map("scheduled_at") @db.Timestamptz
+  status            NotificationStatus @default(PENDING)
+  toPhone           String?            @map("to_phone")
+  idempotencyKey    String             @unique @map("idempotency_key")
+  attempts          Int                @default(0) @db.SmallInt
+  lastError         String?            @map("last_error")
+  providerMessageId String?            @map("provider_message_id")
+  followupNeeded    Boolean            @default(false) @map("followup_needed")
+  lockedAt          DateTime?          @map("locked_at") @db.Timestamptz
+  sentAt            DateTime?          @map("sent_at") @db.Timestamptz
+  deliveredAt       DateTime?          @map("delivered_at") @db.Timestamptz
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  attemptLogs NotificationAttempt[]
+
+  @@map("notification_queue")
+}
+
+model NotificationAttempt {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  queueId   String   @map("queue_id") @db.Uuid
+  attemptNo Int      @map("attempt_no") @db.SmallInt
+  ok        Boolean
+  response  Json?
+  error     String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  queue NotificationQueue @relation(fields: [queueId], references: [id], onDelete: Cascade)
+
+  @@map("notification_attempts")
+}
+
+model AuditLog {
+  id       String   @id @default(uuid()) @db.Uuid
+  tenantId String?  @map("tenant_id") @db.Uuid
+  actorId  String?  @map("actor_id") @db.Uuid
+  action   String
+  entity   String
+  entityId String?  @map("entity_id")
+  data     Json?
+  ip       String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@map("audit_logs")
+}
+
+model SchoolRegistration {
+  id                 String   @id @default(uuid()) @db.Uuid
+  refCode            String   @unique @map("ref_code")
+  status             String   @default("BARU")
+  schoolName         String   @map("school_name")
+  npsn               String?
+  schoolLevel        String   @map("school_level")
+  ownership          String
+  accreditation      String?
+  address            String
+  province           String
+  city               String
+  district           String?
+  postalCode         String?  @map("postal_code")
+  schoolPhone        String?  @map("school_phone")
+  schoolEmail        String?  @map("school_email")
+  website            String?
+  picName            String   @map("pic_name")
+  picPosition        String   @map("pic_position")
+  picNip             String?  @map("pic_nip")
+  picEmail           String   @map("pic_email")
+  picWhatsapp        String   @map("pic_whatsapp")
+  picPhoneAlt        String?  @map("pic_phone_alt")
+  bestContactTime    String?  @map("best_contact_time")
+  principalName      String?  @map("principal_name")
+  principalPhone     String?  @map("principal_phone")
+  studentCount       Int      @map("student_count")
+  teacherCount       Int      @map("teacher_count")
+  classCount         Int      @map("class_count")
+  schoolDays         Int      @map("school_days") @db.SmallInt
+  attendanceMethod   String   @map("attendance_method")
+  hasWaNumber        String   @map("has_wa_number")
+  parentWaEstimate   String?  @map("parent_wa_estimate")
+  interestedFeatures String[] @default([]) @map("interested_features")
+  startTarget        String   @map("start_target")
+  wantDemo           Boolean  @default(false) @map("want_demo")
+  demoPreference     String?  @map("demo_preference")
+  notes              String?
+  source             String?
+  consentData        Boolean  @map("consent_data")
+  consentContact     Boolean  @map("consent_contact")
+  ip                 String?
+  userAgent          String?  @map("user_agent")
+  handledNote        String?  @map("handled_note")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("school_registrations")
+}
