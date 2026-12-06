@@ -8,11 +8,38 @@ import { Icon } from '@/components/icons';
 
 export type State = 'AKTIF' | 'SEGERA_BERAKHIR' | 'JATUH_TEMPO' | 'PERLU_KONFIRMASI' | 'MENUNGGU_AKTIVASI' | 'NONAKTIF';
 export interface SchoolRow {
-  id: string; name: string; slug: string; npsn?: string | null; phone?: string | null; isActive: boolean;
-  state: State; level: 'ok' | 'info' | 'warn' | 'danger'; daysLeft: number | null;
-  serviceStart: string | null; serviceEnd: string | null; progress: number | null; activatedAt: string | null; renewals: number;
-  usage: { users: number; teachers: number; students: number; classes: number };
-  pic?: { name: string; whatsapp: string; email: string } | null;
+  id: string;
+  name: string;
+  slug: string;
+  npsn?: string | null;
+  phone?: string | null;
+  isActive: boolean;
+
+  // Status koneksi WhatsApp sekolah
+  waStatus?: 'CONNECTED' | 'PENDING' | 'DISCONNECTED' | null;
+
+  state: State;
+  level: 'ok' | 'info' | 'warn' | 'danger';
+  daysLeft: number | null;
+
+  serviceStart: string | null;
+  serviceEnd: string | null;
+  progress: number | null;
+  activatedAt: string | null;
+  renewals: number;
+
+  usage: {
+    users: number;
+    teachers: number;
+    students: number;
+    classes: number;
+  };
+
+  pic?: {
+    name: string;
+    whatsapp: string;
+    email: string;
+  } | null;
 }
 
 export const STATE: Record<State, { label: string; tone: 'green' | 'amber' | 'red' | 'blue' | 'gray'; color: string }> = {

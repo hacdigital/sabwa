@@ -32,21 +32,8 @@ Penting dan jujur: **Vercel hanya bisa menjalankan web (Next.js)**. API NestJS, 
 
 Urutan yang benar: **database → API (+worker) → baru Vercel**.
 
-### C1. Database + API di Railway (contoh; Render juga bisa)
-1. railway.app → New Project → **Provision PostgreSQL**. Salin URL koneksinya (superuser).
-2. Buat role aplikasi (sekali), dari PowerShell di `D:\eduattend` dengan `psql` yang terpasang bersama PostgreSQL lokal Anda:
-```powershell
-$env:PGPASSWORD="SANDI_POSTGRES_RAILWAY"
-$env:POSTGRES_USER="postgres"; $env:POSTGRES_DB="railway"
-$env:APP_DB_PASSWORD="buat_sandi_kuat_1"; $env:SYSTEM_DB_PASSWORD="buat_sandi_kuat_2"
-```
-lalu jalankan isi `db/init/00-roles.sh` lewat Git Bash (`bash db/init/00-roles.sh` dengan `PGHOST`/`PGPORT` Railway). Jika penyedia database menolak `BYPASSRLS`, pilih penyedia yang memberi superuser.
-3. Migrasi: isi `DATABASE_URL_MIGRATE` di `.env` lokal dengan URL Railway, jalankan `npm run db:migrate`. Buat akun super admin dengan `SUPERADMIN_EMAIL`/`SUPERADMIN_PASSWORD` lalu `npm run db:seed` (bukan `reset-seed`).
-4. Railway → New → GitHub Repo `hacdigital/sabwa` → **Service API**: Settings → Dockerfile path `apps/api/Dockerfile`. Variables:
-   `DATABASE_URL` (role eduattend_app), `DATABASE_URL_SYSTEM` (role eduattend_system), `JWT_SECRET` (acak ≥32 karakter), `WEB_ORIGIN=https://sabwa.vercel.app`, `COOKIE_SECURE=true`, `TRUST_PROXY=1`, `WA_PROVIDER=mock` (sementara, untuk uji), `NODE_ENV=production`. Generate Domain → salin URL (mis. `https://sabwa-api.up.railway.app`).
-5. **Service Worker**: duplikat service, Dockerfile sama, Start Command `node apps/api/dist/worker/main.js`, variabel sama.
-   Catatan: API menolak `WA_PROVIDER=mock` di produksi. Untuk percobaan awal tanpa WhatsApp, lihat bagian "Uji tanpa Meta" di bawah.
-6. Cek `https://URL-API/health`.
+### C1. Database + API + worker di Railway
+Ikuti **docs/PANDUAN-RAILWAY.md** (langkah demi langkah dari tombol sampai isian). Hasilnya: alamat API seperti `https://xxx.up.railway.app`.
 
 ### C2. Web di Vercel
 1. vercel.com → Add New → Project → Import `hacdigital/sabwa`.
@@ -56,8 +43,8 @@ lalu jalankan isi `db/init/00-roles.sh` lewat Git Bash (`bash db/init/00-roles.s
 5. Deploy. Setelah selesai, pastikan `WEB_ORIGIN` di API **persis** `https://sabwa.vercel.app` (tanpa garis miring), kalau tidak login ditolak (OriginGuard).
 6. Uji: buka sabwa.vercel.app → mode gelap → Daftar PIC → login super admin.
 
-### C3. Uji tanpa Meta
-`WA_PROVIDER=mock` ditolak di produksi (sengaja, agar tidak mengira pesan terkirim). Untuk percobaan deploy, tetap bisa menguji seluruh aplikasi dengan menjalankan API di mode non-produksi (`NODE_ENV` tidak diisi `production`, `COOKIE_SECURE=true` tetap). Untuk produksi sungguhan isi token Meta (lihat `docs/WHATSAPP.md`).
+### C3. Soal WhatsApp saat uji
+API produksi menolak `WA_PROVIDER=mock`. Untuk uji deploy tanpa Meta, pakai `WA_PROVIDER=meta` dengan `WA_ACCESS_TOKEN=belum-diisi`: seluruh aplikasi berfungsi, tetapi tidak ada pesan terkirim. Pasang token Meta sungguhan nanti (lihat `docs/WHATSAPP.md`).
 
 ### Masalah umum
 - *Login gagal / 403 Origin*: `WEB_ORIGIN` tidak sama dengan alamat Vercel.

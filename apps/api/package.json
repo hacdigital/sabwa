@@ -11,6 +11,7 @@
     "prisma:generate": "prisma generate",
     "prisma:deploy": "prisma migrate deploy",
     "prisma:seed": "ts-node prisma/seed.ts",
+    "prisma:superadmin": "ts-node prisma/create-superadmin.ts",
     "typecheck": "prisma generate && tsc --noEmit -p tsconfig.json",
     "test": "tsx --test test/*.test.ts"
   },

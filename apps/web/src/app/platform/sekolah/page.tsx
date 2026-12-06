@@ -37,7 +37,24 @@ export default function SekolahPage() {
                     <span className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0" style={{ background: STATE[r.state as State].color + '22', color: STATE[r.state as State].color }}><Icon name="school" size={23} /></span>
                     <div className="min-w-0"><Link href={`/platform/sekolah/${r.id}`} className="font-display text-lg font-extrabold hover:text-brand block truncate">{r.name}</Link><div className="text-xs text-muted truncate">{r.slug}{r.npsn ? ` · NPSN ${r.npsn}` : ''}</div></div>
                   </div>
-                  <div className="mt-2 flex gap-2 flex-wrap"><StateBadge state={r.state as State} /><span className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full ${r.waStatus === 'CONNECTED' ? 'bg-[#E3ECEA] text-brand-dark' : 'bg-[#FFF3D6] text-[#6B4600]'}`}>WA: {r.waStatus === 'CONNECTED' ? 'tersambung' : r.waStatus === 'PENDING' ? 'menunggu' : 'belum'}</span></div>
+                  <div className="mt-2 flex gap-2 flex-wrap">
+  <StateBadge state={r.state as State} />
+
+  <span
+    className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full ${
+      r.waStatus === 'CONNECTED'
+        ? 'bg-[#E3ECEA] text-brand-dark'
+        : 'bg-[#FFF3D6] text-[#6B4600]'
+    }`}
+  >
+    WA:{' '}
+    {r.waStatus === 'CONNECTED'
+      ? 'tersambung'
+      : r.waStatus === 'PENDING'
+        ? 'menunggu'
+        : 'belum'}
+  </span>
+</div>
                 </div>
                 <dl className="grid grid-cols-3 gap-2 text-center">
                   {[['Siswa', r.usage.students], ['Guru', r.usage.teachers], ['Kelas', r.usage.classes]].map(([l, n]) => <div key={l as string} className="rounded-2xl bg-canvas py-2"><dd className="font-display text-xl font-extrabold tabular-nums">{n}</dd><dt className="text-[11px] text-muted font-semibold">{l}</dt></div>)}
