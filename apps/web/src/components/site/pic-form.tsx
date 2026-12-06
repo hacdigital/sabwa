@@ -35,7 +35,8 @@ function validate(step: number, f: F): Record<string, string> {
     req('schoolLevel', 'Pilih jenjang'); req('ownership', 'Pilih status sekolah'); req('accreditation', 'Pilih akreditasi');
     req('address', 'Alamat wajib diisi'); req('province', 'Pilih provinsi'); req('city', 'Kota/kabupaten wajib diisi'); req('district', 'Kecamatan wajib diisi');
     if (!/^\d{5}$/.test(f.postalCode)) e.postalCode = 'Kode pos terdiri dari 5 angka';
-    if (f.schoolPhone && !/^[\d\s+()-]{6,20}$/.test(f.schoolPhone)) e.schoolPhone = 'Nomor telepon tidak valid';
+    if (!f.schoolPhone.trim()) e.schoolPhone = 'Nomor WhatsApp sekolah wajib diisi';
+    else if (!/^[\d\s+()-]{8,20}$/.test(f.schoolPhone)) e.schoolPhone = 'Nomor tidak valid';
     if (f.schoolEmail && !emailOk(f.schoolEmail)) e.schoolEmail = 'Format email tidak valid';
     if (f.website && !/^https?:\/\/\S+\.\S+/.test(f.website)) e.website = 'Awali dengan http:// atau https://';
   }
@@ -69,7 +70,7 @@ function Chips({ options, value, onChange, error }: { options: [string, string][
       <div className="flex flex-wrap gap-2" role="radiogroup">
         {options.map(([k, l]) => (
           <button key={k} type="button" role="radio" aria-checked={value === k} onClick={() => onChange(k)}
-            className={`min-h-[44px] px-4 rounded-2xl text-sm font-bold border-[1.5px] transition ${value === k ? 'bg-brand-dark text-white border-brand-dark shadow-glow' : 'bg-white border-[#B9CFCC] hover:border-brand'}`}>{l}</button>
+            className={`min-h-[44px] px-4 rounded-2xl text-sm font-bold border-[1.5px] transition ${value === k ? 'bg-brand-dark text-white border-brand-dark shadow-glow' : 'bg-surface border-[#B9CFCC] hover:border-brand'}`}>{l}</button>
         ))}
       </div>
       <Err m={error} />
@@ -145,7 +146,7 @@ export function PicForm() {
       <ol className="grid grid-cols-4 gap-2 mb-6" aria-label="Langkah pendaftaran">
         {STEPS.map((s, i) => (
           <li key={s.t} className="flex flex-col items-center text-center gap-1.5" aria-current={i === step ? 'step' : undefined}>
-            <span className={`w-11 h-11 rounded-2xl flex items-center justify-center transition ${i < step ? 'bg-brand text-white' : i === step ? 'text-white shadow-glow' : 'bg-white border border-line text-muted'}`} style={i === step ? { background: 'linear-gradient(135deg,#14958F,#0A5F63)' } : undefined}>
+            <span className={`w-11 h-11 rounded-2xl flex items-center justify-center transition ${i < step ? 'bg-brand text-white' : i === step ? 'text-white shadow-glow' : 'bg-surface border border-line text-muted'}`} style={i === step ? { background: 'linear-gradient(135deg,#14958F,#0A5F63)' } : undefined}>
               {i < step ? <Icon name="check" size={20} stroke={3} /> : <Icon name={s.i} size={20} />}
             </span>
             <span className={`text-[11px] sm:text-xs font-bold ${i === step ? 'text-brand-dark' : 'text-muted'}`}>{s.t}</span>
@@ -174,7 +175,7 @@ export function PicForm() {
             <Q label="Kota / kabupaten" error={err.city}>{txt('city')}</Q>
             <Q label="Kecamatan" error={err.district}>{txt('district')}</Q>
             <Q label="Kode pos" error={err.postalCode}>{txt('postalCode', { inputMode: 'numeric', maxLength: 5 })}</Q>
-            <Q label="Telepon sekolah" req={false} error={err.schoolPhone}>{txt('schoolPhone', { inputMode: 'tel' })}</Q>
+            <Q label="Nomor telepon/WhatsApp sekolah" hint="Nomor ini dipakai untuk mengirim pesan ke orang tua. Gunakan nomor yang aktif dan dipegang pihak sekolah. Setelah sekolah diaktifkan, nomor ini disambungkan ke layanan WhatsApp." error={err.schoolPhone}>{txt('schoolPhone', { inputMode: 'tel' })}</Q>
             <Q label="Email sekolah" req={false} error={err.schoolEmail}>{txt('schoolEmail', { type: 'email', inputMode: 'email' })}</Q>
           </div>
           <Q label="Situs web sekolah" req={false} error={err.website}>{txt('website', { placeholder: 'https://', inputMode: 'url' })}</Q>
@@ -213,7 +214,7 @@ export function PicForm() {
             <div className="grid sm:grid-cols-2 gap-2.5">
               {FEATURES.map(([k, l, ic]) => { const on = f.interestedFeatures.includes(k); return (
                 <button key={k} type="button" aria-pressed={on} onClick={() => set('interestedFeatures', on ? f.interestedFeatures.filter((x: string) => x !== k) : [...f.interestedFeatures, k])}
-                  className={`flex items-center gap-3 min-h-[52px] px-4 rounded-2xl border-[1.5px] text-left font-bold text-sm transition ${on ? 'bg-brand-soft border-brand text-brand-dark' : 'bg-white border-[#B9CFCC] hover:border-brand'}`}>
+                  className={`flex items-center gap-3 min-h-[52px] px-4 rounded-2xl border-[1.5px] text-left font-bold text-sm transition ${on ? 'bg-brand-soft border-brand text-brand-dark' : 'bg-surface border-[#B9CFCC] hover:border-brand'}`}>
                   <Icon name={ic} size={18} /><span className="flex-1">{l}</span>{on && <Icon name="check" size={16} stroke={3} />}
                 </button>); })}
             </div>

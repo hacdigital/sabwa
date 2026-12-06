@@ -1,171 +1,142 @@
 'use client';
-import { useState } from 'react';
-import { patch, post, useApi } from '@/lib/api';
+import Link from 'next/link';
+import { useApi } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { Badge, ErrorBox, Field, LoadingBlock, Modal, PageHeader, SecretDialog, Select, StatCard, Tabs, TableWrap, useToast, Confirm } from '@/components/ui';
-import { fmtDate, fmtDateTime } from '@/lib/format';
+import { ErrorBox, LoadingBlock, PageHeader, StatCard } from '@/components/ui';
+import { AreaChart, BarChart, CountUp, Donut, Meter, Panel } from '@/components/charts';
+import { Icon } from '@/components/icons';
+import { SchoolActions, STATE, StateBadge, daysText, rp, type State } from '@/components/platform/parts';
+import { fmtDay } from '@/lib/format';
 
-const rp = (n: number) => 'Rp ' + n.toLocaleString('id-ID');
-const REG_STATUS = ['BARU', 'DIHUBUNGI', 'DEMO', 'AKTIF', 'DITOLAK'];
-const slugify = (n: string) => n.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50);
-const SUB_STATUS = ['TRIAL', 'ACTIVE', 'PAST_DUE', 'SUSPENDED', 'CANCELLED', 'EXPIRED'];
+const COLORS = ['#0E7C7B', '#F5A524', '#2F5FD0', '#6B4F9E', '#C23A32', '#52686B', '#14958F', '#E09100'];
+const short = (s: string, n = 14) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+const dm = (iso: string) => { const [, m, d] = iso.slice(0, 10).split('-'); return `${d}/${m}`; };
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
-export default function Platform() {
-  const toast = useToast();
+export default function PlatformHome() {
   const { me } = useAuth();
-  const [tab, setTab] = useState('ringkas');
-  const [q, setQ] = useState('');
-  const overview = useApi<any>('/platform/overview');
-  const tenants = useApi<any[]>(`/platform/tenants?q=${encodeURIComponent(q)}`);
-  const plans = useApi<any[]>('/platform/plans');
-  const logs = useApi<any[]>(tab === 'log' ? '/platform/logs' : null);
-  const [regFilter, setRegFilter] = useState('');
-  const regs = useApi<any[]>(tab === 'daftar' ? `/platform/registrations${regFilter ? `?status=${regFilter}` : ''}` : null);
-  const [regSel, setRegSel] = useState<any>(null);
-  const [modal, setModal] = useState<null | 'tenant' | 'sub' | 'plan' | 'pay'>(null);
-  const [sel, setSel] = useState<any>(null);
-  const [f, setF] = useState<any>({});
-  const [secret, setSecret] = useState<{ label: string; value: string }[] | null>(null);
-  const [toggle, setToggle] = useState<any>(null);
-  const payments = useApi<any[]>(modal === 'pay' && sel ? `/platform/tenants/${sel.id}/payments` : null);
-  const [busy, setBusy] = useState(false);
-  const reload = () => { overview.reload(); tenants.reload(); plans.reload(); };
+  const o = useApi<any>('/platform/overview');
+  if (me && me.user.role !== 'PLATFORM_ADMIN') return <div className="card">Halaman ini khusus Super Admin.</div>;
+  if (o.loading && !o.data) return <LoadingBlock />;
+  if (o.error || !o.data) return <ErrorBox message={o.error ?? 'Gagal memuat'} onRetry={o.reload} />;
+  const d = o.data;
+  const k = d.kpi;
 
-  if (me && me.user.role !== 'PLATFORM_ADMIN') return <div className="card">Halaman ini khusus pengelola platform.</div>;
-
-  const run = async (fn: () => Promise<any>, ok = 'Tersimpan') => { setBusy(true); try { const r = await fn(); toast(ok); reload(); return r; } catch (e: any) { toast(e.message, 'error'); } finally { setBusy(false); } };
+  // 6 bulan terakhir (isi 0 bila kosong)
+  const now = new Date();
+  const months = Array.from({ length: 6 }, (_, i) => { const x = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (5 - i), 1)); return { key: `${x.getUTCFullYear()}-${String(x.getUTCMonth() + 1).padStart(2, '0')}`, label: MONTHS[x.getUTCMonth()] }; });
+  const incomeMap = new Map<string, number>(d.income.map((x: any) => [x.month, x.amount]));
+  const incomeTotal = d.income.reduce((a: number, x: any) => a + x.amount, 0);
 
   return (
     <>
-      <PageHeader title="Dasbor platform" subtitle="Kelola sekolah, paket langganan, dan pembayaran manual."
-        actions={<button className="btn-primary" onClick={() => { setF({ trialDays: 14, planCode: 'TRIAL' }); setModal('tenant'); }}>Tambah sekolah</button>} />
-      <Tabs value={tab} onChange={setTab} tabs={[{ key: 'ringkas', label: 'Ringkasan' }, { key: 'sekolah', label: 'Sekolah' }, { key: 'daftar', label: 'Pendaftar' }, { key: 'paket', label: 'Paket' }, { key: 'log', label: 'Log platform' }]} />
-      {overview.error && <ErrorBox message={overview.error} onRetry={reload} />}
+      <PageHeader title="Pusat kendali SABWA" subtitle="Pantau semua sekolah, masa layanan, pendaftar, dan aktivitas dalam satu layar."
+        actions={<>
+          <Link href="/platform/pendaftar" className="btn-ghost"><Icon name="list" size={18} />Pendaftar{k.registrationsNew > 0 ? ` (${k.registrationsNew} baru)` : ''}</Link>
+          <Link href="/platform/sekolah?baru=1" className="btn-primary"><Icon name="plus" size={18} />Tambah sekolah</Link>
+        </>} />
 
-      {tab === 'ringkas' && (overview.loading ? <LoadingBlock /> : overview.data && (
-        <div className="space-y-6">
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <StatCard label="Sekolah" value={overview.data.tenants.total} />
-            <StatCard label="Sekolah aktif" value={overview.data.tenants.active} tone="blue" />
-            <StatCard label="Antrean pesan" value={overview.data.system.queuePending} tone="amber" />
-            <StatCard label="Gagal 24 jam" value={overview.data.system.failedLast24h} tone="red" />
+      {/* Sorotan */}
+      <section className="rise relative overflow-hidden rounded-[32px] text-white p-6 sm:p-8 mb-6 shadow-lift" style={{ background: 'linear-gradient(135deg,#0E7C7B 0%,#0A4F55 55%,#06363B 100%)' }}>
+        <div className="absolute inset-0 grid-lines opacity-60" aria-hidden="true" />
+        <div className="blob absolute -top-20 -right-16 w-80 h-80 rounded-full bg-accent/30 blur-3xl" aria-hidden="true" />
+        <div className="relative grid sm:grid-cols-[1fr_auto] gap-6 items-center">
+          <div>
+            <p className="text-[#CFE6E4] font-semibold">Selamat datang, Super Admin</p>
+            <p className="font-display text-3xl sm:text-5xl font-extrabold leading-tight mt-1"><CountUp value={k.active} /> <span className="text-xl sm:text-2xl font-bold text-[#CFE6E4]">dari {k.schools} sekolah aktif</span></p>
+            <div className="flex flex-wrap gap-2 mt-4">
+              {k.needsAction > 0 && <span className="rounded-full bg-[#FF8B83]/25 border border-[#FF8B83]/50 px-3 py-1.5 text-sm font-bold flex items-center gap-2"><Icon name="alert" size={15} />{k.needsAction} sekolah menunggu keputusan</span>}
+              {k.expiringSoon > 0 && <span className="rounded-full bg-accent/25 border border-accent/50 px-3 py-1.5 text-sm font-bold flex items-center gap-2"><Icon name="clock" size={15} />{k.expiringSoon} segera berakhir</span>}
+              {k.pending > 0 && <span className="rounded-full bg-white/15 border border-white/30 px-3 py-1.5 text-sm font-bold flex items-center gap-2"><Icon name="school" size={15} />{k.pending} menunggu aktivasi</span>}
+              {k.needsAction + k.expiringSoon + k.pending === 0 && <span className="rounded-full bg-white/15 px-3 py-1.5 text-sm font-bold flex items-center gap-2"><Icon name="check" size={15} />Tidak ada yang perlu ditindak</span>}
+            </div>
           </div>
-          <div className="grid lg:grid-cols-2 gap-6">
-            <section className="card"><h2 className="font-extrabold text-lg mb-3">Langganan</h2><div className="flex flex-wrap gap-2">{Object.entries(overview.data.subscriptions).map(([k, v]) => <Badge key={k} tone={k === 'ACTIVE' ? 'green' : k === 'TRIAL' ? 'blue' : 'amber'}>{k}: {v as number}</Badge>)}</div>
-              <p className="text-sm text-muted mt-3">Pesan WhatsApp terkirim bulan ini: <strong>{overview.data.system.whatsappSentThisMonth}</strong></p></section>
-            <section className="card"><h2 className="font-extrabold text-lg mb-3">Segera berakhir (7 hari)</h2>
-              {overview.data.expiringSoon.length === 0 ? <p className="text-muted">Tidak ada.</p> : <ul className="space-y-2 text-sm">{overview.data.expiringSoon.map((e: any) => <li key={e.tenantId} className="flex justify-between"><span className="font-semibold">{e.tenant}</span><span>{e.status} · {fmtDate(e.endsAt)}</span></li>)}</ul>}</section>
+          <div className="hidden sm:flex items-center gap-3 glass rounded-3xl p-4">
+            <Icon name="shield" size={34} className="text-accent" />
+            <div className="text-sm leading-snug max-w-[210px]">Sistem <b>tidak pernah</b> menonaktifkan sekolah otomatis. Keputusan ada di tangan Anda.</div>
           </div>
         </div>
-      ))}
+      </section>
 
-      {tab === 'sekolah' && (
-        <>
-          <input className="input max-w-xs mb-4" placeholder="Cari sekolah…" aria-label="Cari sekolah" value={q} onChange={(e) => setQ(e.target.value)} />
-          {tenants.loading && <LoadingBlock />}
-          {tenants.error && <ErrorBox message={tenants.error} onRetry={tenants.reload} />}
-          <div className="card"><TableWrap><thead><tr><th className="th">Sekolah</th><th className="th">Paket</th><th className="th">Status</th><th className="th">Pemakaian</th><th className="th"></th></tr></thead>
-            <tbody>{tenants.data?.map((t) => (
-              <tr key={t.id}><td className="td font-semibold">{t.name} {!t.isActive && <Badge tone="red">Nonaktif</Badge>}<div className="text-xs text-muted font-normal">{t.slug}</div></td>
-                <td className="td">{t.subscription?.plan ?? '-'}</td><td className="td">{t.subscription ? <Badge tone={t.subscription.status === 'ACTIVE' ? 'green' : t.subscription.status === 'TRIAL' ? 'blue' : 'amber'}>{t.subscription.status}</Badge> : '-'}<div className="text-xs text-muted mt-1">s.d. {fmtDate(t.subscription?.currentPeriodEnd ?? t.subscription?.trialEndsAt)}</div></td>
-                <td className="td text-sm">{t.usage.students} siswa · {t.usage.users} pengguna</td>
-                <td className="td text-right"><div className="flex gap-3 justify-end text-sm font-bold whitespace-nowrap">
-                  <button className="text-brand" onClick={() => { setSel(t); setF({ planCode: t.subscription?.planCode ?? 'STANDARD', status: 'ACTIVE', periodDays: 365 }); setModal('sub'); }}>Langganan</button>
-                  <button className="text-brand" onClick={() => { setSel(t); setF({}); setModal('pay'); }}>Pembayaran</button>
-                  <button className="text-[#8E2620]" onClick={() => setToggle(t)}>{t.isActive ? 'Nonaktifkan' : 'Aktifkan'}</button></div></td></tr>))}</tbody></TableWrap></div>
-        </>
-      )}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <StatCard label="Sekolah aktif" value={<CountUp value={k.active} />} icon="school" tone="green" hint={`${k.schools} terdaftar`} />
+        <StatCard label="Menunggu aktivasi" value={<CountUp value={k.pending} />} icon="clock" tone="blue" hint="belum dibayar/diaktifkan" />
+        <StatCard label="Segera berakhir" value={<CountUp value={k.expiringSoon} />} icon="alert" tone="amber" hint="sisa 30 hari atau kurang" />
+        <StatCard label="Perlu keputusan" value={<CountUp value={k.needsAction} />} icon="bell" tone="red" hint="lewat jatuh tempo" />
+        <StatCard label="Siswa aktif" value={<CountUp value={k.students} />} icon="users" tone="green" />
+        <StatCard label="Guru" value={<CountUp value={k.teachers} />} icon="user" tone="blue" />
+        <StatCard label="Kelas" value={<CountUp value={k.classes} />} icon="layers" tone="amber" />
+        <StatCard label="Akun pengguna" value={<CountUp value={k.users} />} icon="shield" tone="green" />
+      </div>
 
-      {tab === 'daftar' && (
-        <div className="space-y-4">
-          <div className="card flex flex-wrap gap-2 items-center"><span className="font-bold text-sm">Status:</span>
-            {['', ...REG_STATUS].map((x) => <button key={x || 'all'} className={`min-h-[40px] px-3 rounded-xl text-sm font-bold border-[1.5px] ${regFilter === x ? 'bg-brand-dark text-white border-brand-dark' : 'bg-white border-[#B9CFCC]'}`} onClick={() => setRegFilter(x)}>{x || 'Semua'}</button>)}</div>
-          {regs.loading ? <LoadingBlock /> : regs.error ? <ErrorBox message={String(regs.error)} /> : (
-            <div className="grid gap-3">{regs.data?.length === 0 && <div className="card text-muted">Belum ada pendaftar.</div>}
-              {regs.data?.map((r) => (
-                <div key={r.id} className="card !p-4">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0"><p className="font-extrabold">{r.schoolName} <span className="text-xs text-muted font-semibold">· NPSN {r.npsn}</span></p>
-                      <p className="text-sm text-muted">{r.city}, {r.province} · {r.studentCount} siswa · {r.teacherCount} guru</p>
-                      <p className="text-sm mt-1"><b>{r.picName}</b> ({String(r.picPosition).replace('_', ' ').toLowerCase()}) · <a className="text-brand font-bold" href={`https://wa.me/${String(r.picWhatsapp).replace(/\D/g, '')}`} target="_blank" rel="noreferrer">{r.picWhatsapp}</a> · {r.picEmail}</p>
-                      <p className="text-xs text-muted mt-1">{r.refCode} · {fmtDateTime(r.createdAt)}{r.wantDemo ? ' · minta demo' : ''}</p></div>
-                    <div className="flex items-center gap-2"><Select label="Status" value={r.status} onChange={async (v) => { await run(() => patch(`/platform/registrations/${r.id}`, { status: v }), 'Status diperbarui'); regs.reload(); }}>{REG_STATUS.map((x) => <option key={x}>{x}</option>)}</Select></div>
+      {/* Perlu tindakan */}
+      <Panel title="Perlu tindakan" subtitle="Jatuh tempo dan sekolah yang menunggu aktivasi" icon="bell" className="mb-6">
+        {d.attention.length === 0 ? (
+          <div className="text-center py-8 text-muted"><span className="inline-flex w-14 h-14 rounded-full bg-brand-tint text-brand-dark items-center justify-center mb-3"><Icon name="check" size={28} stroke={2.6} /></span><p className="font-bold">Semua sekolah aman.</p><p className="text-sm">Tidak ada jatuh tempo dalam 30 hari ke depan.</p></div>
+        ) : (
+          <ul className="divide-y divide-line">
+            {d.attention.map((a: any) => {
+              const st = a.state as State;
+              const decide = st === 'PERLU_KONFIRMASI' || st === 'JATUH_TEMPO';
+              return (
+                <li key={a.tenantId} className="py-3.5 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0" style={{ background: STATE[st].color + '22', color: STATE[st].color }}><Icon name={st === 'MENUNGGU_AKTIVASI' ? 'school' : st === 'SEGERA_BERAKHIR' ? 'clock' : 'alert'} size={21} /></span>
+                    <div className="min-w-0">
+                      <Link href={`/platform/sekolah/${a.tenantId}`} className="font-bold hover:text-brand truncate block">{a.name}</Link>
+                      <div className="text-sm text-muted flex flex-wrap items-center gap-x-2 gap-y-1"><StateBadge state={st} /><span>{daysText(st, a.daysLeft)}</span>{a.endsAt && <span>· {fmtDay(a.endsAt)}</span>}</div>
+                    </div>
                   </div>
-                  {r.notes && <p className="text-sm mt-2 rounded-xl bg-canvas p-2.5">Catatan pendaftar: {r.notes}</p>}
-                  <div className="flex flex-wrap gap-2 mt-3">
-                    <button className="btn-ghost !min-h-[40px]" onClick={() => setRegSel({ ...r, draft: r.handledNote ?? '' })}>Catatan internal</button>
-                    <button className="btn-primary !min-h-[40px]" onClick={() => { setF({ name: r.schoolName, slug: slugify(r.schoolName), adminName: r.picName, adminEmail: r.picEmail, trialDays: 14, planCode: 'TRIAL' }); setModal('tenant'); }}>Buat akun sekolah</button>
-                  </div>
-                </div>))}</div>)}
-        </div>
-      )}
+                  {decide ? <SchoolActions row={{ id: a.tenantId, name: a.name, state: st }} onChanged={o.reload} />
+                    : <Link href={`/platform/sekolah/${a.tenantId}`} className="btn-ghost !min-h-[40px] !px-3 !text-sm">{st === 'MENUNGGU_AKTIVASI' ? 'Buka & aktifkan' : 'Buka detail'}</Link>}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Panel>
 
-      {tab === 'paket' && (
-        <div className="card"><div className="flex justify-between mb-3"><h2 className="font-extrabold text-lg">Paket langganan</h2><button className="btn-primary !min-h-[44px]" onClick={() => { setF({ priceIdr: 0, maxStudents: 500, maxUsers: 50, waQuotaMonthly: 1000 }); setSel(null); setModal('plan'); }}>Tambah paket</button></div>
-          <p className="text-sm text-muted mb-3">Harga dan kuota di bawah adalah nilai Anda sendiri. Paket bawaan berharga 0 sampai Anda mengaturnya.</p>
-          <TableWrap><thead><tr><th className="th">Kode</th><th className="th">Nama</th><th className="th">Harga/bulan</th><th className="th">Siswa</th><th className="th">Pengguna</th><th className="th">Kuota WA</th><th className="th"></th></tr></thead>
-            <tbody>{plans.data?.map((p) => <tr key={p.id}><td className="td">{p.code}</td><td className="td font-semibold">{p.name} {!p.isActive && <Badge>Nonaktif</Badge>}</td><td className="td">{rp(p.priceIdr)}</td><td className="td">{p.maxStudents}</td><td className="td">{p.maxUsers}</td><td className="td">{p.waQuotaMonthly}</td>
-              <td className="td text-right"><button className="text-brand font-bold" onClick={() => { setSel(p); setF({ ...p }); setModal('plan'); }}>Ubah</button></td></tr>)}</tbody></TableWrap></div>
-      )}
+      {/* Grafik */}
+      <div className="grid lg:grid-cols-3 gap-6 mb-6">
+        <Panel title="Status sekolah" subtitle="Berdasarkan masa layanan" icon="pie">
+          <div className="flex flex-col items-center gap-4">
+            <Donut size={190} stroke={28} data={d.states.map((s: any) => ({ label: STATE[s.state as State].label, value: s.count, color: STATE[s.state as State].color }))}
+              center={<div className="text-center"><div className="font-display text-3xl font-extrabold">{k.schools}</div><div className="text-xs text-muted font-semibold">sekolah</div></div>} />
+            <ul className="w-full grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
+              {d.states.map((s: any) => <li key={s.state} className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: STATE[s.state as State].color }} /><span className="truncate">{STATE[s.state as State].label}</span><b className="ml-auto tabular-nums">{s.count}</b></li>)}
+            </ul>
+          </div>
+        </Panel>
+        <Panel title="Tren kehadiran seluruh sekolah" subtitle="21 hari terakhir, % hadir" icon="trend" className="lg:col-span-2">
+          <AreaChart height={250} yMax={100} points={d.attendanceTrend.map((p: any) => ({ label: dm(p.date), value: p.rate }))} />
+        </Panel>
+      </div>
 
-      {tab === 'log' && (logs.loading ? <LoadingBlock /> : <div className="card"><ul className="divide-y divide-line text-sm">{logs.data?.map((l: any) => <li key={l.id} className="py-2 flex justify-between gap-3"><span>{l.action} {l.entity}{l.tenantId ? '' : ''}</span><span className="text-muted">{fmtDateTime(l.createdAt)}</span></li>)}</ul></div>)}
+      <div className="grid lg:grid-cols-2 gap-6 mb-6">
+        <Panel title="Kehadiran per sekolah" subtitle="30 hari terakhir, % hadir" icon="chart">
+          {d.schoolAttendance.length ? <BarChart height={170} data={d.schoolAttendance.map((s: any, i: number) => ({ label: short(s.name.replace(/^(SMP Negeri|SMP|SMA|SMK)\s*/, ''), 12), value: s.rate ?? 0, color: COLORS[i % COLORS.length] }))} /> : <p className="text-muted text-sm py-10 text-center">Belum ada data absensi.</p>}
+        </Panel>
+        <Panel title="Siswa per sekolah" subtitle="Siswa aktif" icon="users">
+          <BarChart height={170} data={d.studentsPerSchool.map((s: any, i: number) => ({ label: short(s.name.replace(/^(SMP Negeri|SMP|SMA|SMK)\s*/, ''), 12), value: s.students, color: COLORS[(i + 2) % COLORS.length] }))} />
+        </Panel>
+      </div>
 
-      <Modal open={modal === 'tenant'} title="Tambah sekolah" onClose={() => setModal(null)}>
-        <div className="space-y-4">
-          <Field label="Nama sekolah"><input className="input" value={f.name ?? ''} onChange={(e) => setF({ ...f, name: e.target.value, slug: slugify(e.target.value) })} /></Field>
-          <Field label="Slug (alamat singkat)" hint="Huruf kecil, angka, tanda hubung. Dibuat otomatis dari nama."><input className="input" value={f.slug ?? ''} onChange={(e) => setF({ ...f, slug: e.target.value })} /></Field>
-          <Field label="Nama admin sekolah"><input className="input" value={f.adminName ?? ''} onChange={(e) => setF({ ...f, adminName: e.target.value })} /></Field>
-          <Field label="Email admin"><input type="email" className="input" value={f.adminEmail ?? ''} onChange={(e) => setF({ ...f, adminEmail: e.target.value })} /></Field>
-          <div className="grid grid-cols-2 gap-3"><Field label="Paket"><Select value={f.planCode ?? ''} onChange={(v) => setF({ ...f, planCode: v })}>{plans.data?.filter((p) => p.isActive).map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}</Select></Field>
-            <Field label="Masa percobaan (hari)"><input type="number" className="input" value={f.trialDays ?? ''} onChange={(e) => setF({ ...f, trialDays: e.target.value })} /></Field></div>
-          <div className="text-right"><button className="btn-primary" disabled={busy || !f.name || !f.adminName || !f.adminEmail}
-            onClick={async () => { const r = await run(() => post('/platform/tenants', { name: f.name, slug: f.slug || slugify(f.name), adminName: f.adminName, adminEmail: f.adminEmail, planCode: f.planCode, trialDays: Number(f.trialDays) || undefined }), 'Sekolah dibuat'); if (r) { setModal(null); setSecret([{ label: 'Email admin', value: f.adminEmail }, { label: 'Kata sandi sementara', value: r.temporaryPassword }]); } }}>Buat sekolah</button></div>
-        </div>
-      </Modal>
-
-      <Modal open={modal === 'sub'} title={`Langganan · ${sel?.name ?? ''}`} onClose={() => setModal(null)}>
-        <div className="space-y-4">
-          <Field label="Paket"><Select value={f.planCode ?? ''} onChange={(v) => setF({ ...f, planCode: v })}>{plans.data?.map((p) => <option key={p.code} value={p.code}>{p.name}</option>)}</Select></Field>
-          <Field label="Status"><Select value={f.status ?? ''} onChange={(v) => setF({ ...f, status: v })}>{SUB_STATUS.map((s) => <option key={s}>{s}</option>)}</Select></Field>
-          <Field label="Periode (hari)" hint="Dipakai saat status ACTIVE."><input type="number" className="input" value={f.periodDays ?? ''} onChange={(e) => setF({ ...f, periodDays: e.target.value })} /></Field>
-          <div className="text-right"><button className="btn-primary" disabled={busy} onClick={async () => { const r = await run(() => post(`/platform/tenants/${sel.id}/subscription`, { planCode: f.planCode, status: f.status, periodDays: Number(f.periodDays) || undefined })); if (r !== undefined) setModal(null); }}>Simpan</button></div>
-        </div>
-      </Modal>
-
-      <Modal open={modal === 'plan'} title={sel ? `Ubah paket ${sel.code}` : 'Paket baru'} onClose={() => setModal(null)}>
-        <div className="space-y-4">
-          {!sel && <Field label="Kode"><input className="input" value={f.code ?? ''} onChange={(e) => setF({ ...f, code: e.target.value.toUpperCase() })} /></Field>}
-          <Field label="Nama"><input className="input" value={f.name ?? ''} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Harga/bulan (Rp)"><input type="number" className="input" value={f.priceIdr ?? ''} onChange={(e) => setF({ ...f, priceIdr: e.target.value })} /></Field>
-            <Field label="Kuota WA/bulan"><input type="number" className="input" value={f.waQuotaMonthly ?? ''} onChange={(e) => setF({ ...f, waQuotaMonthly: e.target.value })} /></Field>
-            <Field label="Maks. siswa"><input type="number" className="input" value={f.maxStudents ?? ''} onChange={(e) => setF({ ...f, maxStudents: e.target.value })} /></Field>
-            <Field label="Maks. pengguna"><input type="number" className="input" value={f.maxUsers ?? ''} onChange={(e) => setF({ ...f, maxUsers: e.target.value })} /></Field></div>
-          {sel && <label className="flex items-center gap-2"><input type="checkbox" className="w-5 h-5" checked={f.isActive !== false} onChange={(e) => setF({ ...f, isActive: e.target.checked })} /> Paket aktif</label>}
-          <div className="text-right"><button className="btn-primary" disabled={busy || !f.name} onClick={async () => {
-            const body = { name: f.name, priceIdr: Number(f.priceIdr), maxStudents: Number(f.maxStudents), maxUsers: Number(f.maxUsers), waQuotaMonthly: Number(f.waQuotaMonthly) };
-            const r = await run(() => sel ? patch(`/platform/plans/${sel.id}`, { ...body, isActive: f.isActive !== false }) : post('/platform/plans', { code: f.code, ...body })); if (r !== undefined) setModal(null); }}>Simpan</button></div>
-        </div>
-      </Modal>
-
-      <Modal open={modal === 'pay'} title={`Pembayaran · ${sel?.name ?? ''}`} onClose={() => setModal(null)} wide>
-        <p className="text-sm text-muted mb-3">Pembayaran dicatat manual. Setelah dana diterima, tandai lunas untuk memperpanjang langganan.</p>
-        <ul className="space-y-2 mb-5">{payments.data?.length === 0 && <li className="text-muted">Belum ada pembayaran.</li>}
-          {payments.data?.map((p) => <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 border border-line rounded-2xl p-3"><div><div className="font-bold">{rp(p.amountIdr)}</div><div className="text-xs text-muted">{fmtDateTime(p.createdAt)} {p.providerRef ? `· ${p.providerRef}` : ''}</div></div>
-            <div className="flex items-center gap-2"><Badge tone={p.status === 'PAID' ? 'green' : 'amber'}>{p.status}</Badge>{p.status !== 'PAID' && <button className="btn-ghost !min-h-[40px]" onClick={async () => { await run(() => post(`/platform/payments/${p.id}/mark-paid`, { periodDays: 30 }), 'Ditandai lunas, langganan diperpanjang 30 hari'); payments.reload(); }}>Tandai lunas (+30 hari)</button>}</div></li>)}</ul>
-        <fieldset className="rounded-2xl border border-line p-3 space-y-3"><legend className="px-2 text-sm font-bold">Catat tagihan</legend>
-          <div className="grid sm:grid-cols-2 gap-3"><input type="number" className="input" placeholder="Jumlah (Rp)" aria-label="Jumlah" value={f.amountIdr ?? ''} onChange={(e) => setF({ ...f, amountIdr: e.target.value })} /><input className="input" placeholder="Referensi (opsional)" aria-label="Referensi" value={f.ref ?? ''} onChange={(e) => setF({ ...f, ref: e.target.value })} /></div>
-          <button className="btn-primary" disabled={busy || !f.amountIdr} onClick={async () => { await run(() => post(`/platform/tenants/${sel.id}/payments`, { amountIdr: Number(f.amountIdr), providerRef: f.ref || undefined })); setF({}); payments.reload(); }}>Catat</button></fieldset>
-      </Modal>
-
-      <Modal open={!!regSel} title={`Catatan · ${regSel?.schoolName ?? ''}`} onClose={() => setRegSel(null)}>
-        <div className="space-y-4"><textarea className="input py-3 min-h-[120px]" maxLength={1000} value={regSel?.draft ?? ''} onChange={(e) => setRegSel({ ...regSel, draft: e.target.value })} aria-label="Catatan internal" />
-          <div className="text-right"><button className="btn-primary" disabled={busy} onClick={async () => { const r = await run(() => patch(`/platform/registrations/${regSel.id}`, { handledNote: regSel.draft })); if (r !== undefined) { setRegSel(null); regs.reload(); } }}>Simpan</button></div></div>
-      </Modal>
-
-      <SecretDialog open={!!secret} title="Akun admin sekolah" rows={secret ?? []} onClose={() => setSecret(null)} />
-      <Confirm open={!!toggle} danger={toggle?.isActive} title={toggle?.isActive ? 'Nonaktifkan sekolah?' : 'Aktifkan sekolah?'} text={toggle?.isActive ? `Seluruh pengguna ${toggle?.name} tidak dapat masuk sampai diaktifkan kembali. Data tidak dihapus.` : `Pengguna ${toggle?.name} dapat masuk kembali.`} onClose={() => setToggle(null)}
-        onConfirm={async () => { await run(() => patch(`/platform/tenants/${toggle.id}/active`, { isActive: !toggle.isActive })); setToggle(null); }} />
+      <div className="grid lg:grid-cols-3 gap-6 mb-6">
+        <Panel title="Pendapatan tercatat" subtitle={`6 bulan terakhir · total ${rp(incomeTotal)}`} icon="award">
+          {incomeTotal > 0 ? <BarChart height={140} data={months.map((m, i) => ({ label: m.label, value: Math.round(((incomeMap.get(m.key) ?? 0) / 1_000_000) * 10) / 10, color: COLORS[i % COLORS.length] }))} /> : <p className="text-muted text-sm py-10 text-center">Isi nominal saat aktivasi/perpanjangan agar grafik ini terisi. Satuan: juta rupiah.</p>}
+          {incomeTotal > 0 && <p className="text-xs text-muted mt-2">Satuan: juta rupiah</p>}
+        </Panel>
+        <Panel title="Pendaftar PIC" subtitle="8 minggu terakhir" icon="list">
+          {d.registrationsWeekly.length ? <BarChart height={140} data={d.registrationsWeekly.map((w: any, i: number) => ({ label: dm(w.week), value: w.count, color: COLORS[(i + 1) % COLORS.length] }))} /> : <p className="text-muted text-sm py-10 text-center">Belum ada pendaftar.</p>}
+        </Panel>
+        <Panel title="Mesin WhatsApp" subtitle="Antrean & pengiriman" icon="chat">
+          <div className="space-y-4 pt-1">
+            <Meter label="Terkirim bulan ini" value={d.system.whatsappSentThisMonth} percent={Math.min(100, d.system.whatsappSentThisMonth)} />
+            <Meter label="Antrean menunggu" value={d.system.queuePending} percent={Math.min(100, d.system.queuePending)} color="#F5A524" />
+            <Meter label="Gagal 24 jam terakhir" value={d.system.failedLast24h} percent={Math.min(100, d.system.failedLast24h * 10)} color="#C23A32" />
+          </div>
+        </Panel>
+      </div>
     </>
   );
 }

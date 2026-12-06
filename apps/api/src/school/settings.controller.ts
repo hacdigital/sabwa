@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Patch } from '@nestjs/common';
-import { IsBoolean, IsInt, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsInt, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
 import { Roles, TenantCtx } from '../common/decorators';
 import type { TenantUser } from '../common/types';
 import { SettingsService } from './settings.service';
@@ -16,6 +16,7 @@ class SettingsDto {
   @IsOptional() @IsNumber() @Min(0) @Max(1000) gradeMin?: number;
   @IsOptional() @IsNumber() @Min(1) @Max(1000) gradeMax?: number;
   @IsOptional() @IsInt() @Min(1) @Max(100) absenceAlertPercent?: number;
+  @IsOptional() @IsArray() @ArrayMinSize(1) @ArrayMaxSize(7) @IsInt({ each: true }) @Min(1, { each: true }) @Max(7, { each: true }) teachingDays?: number[];
 }
 class ProfileDto {
   @IsOptional() @IsString() @MaxLength(150) name?: string;

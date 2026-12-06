@@ -4,7 +4,7 @@ import { del, post, useApi } from '@/lib/api';
 import { Badge, Confirm, ErrorBox, Field, LoadingBlock, Modal, PageHeader, Tabs, TableWrap, useToast } from '@/components/ui';
 import { fmtDate } from '@/lib/format';
 
-type Kind = 'year' | 'semester' | 'class' | 'subject' | 'calendar';
+type Kind = 'year' | 'semester' | 'class' | 'subject' | 'calendar' | 'range';
 
 export default function Akademik() {
   const toast = useToast();
@@ -29,6 +29,7 @@ export default function Akademik() {
       if (modal === 'class') await post('/academic/classes', { name: f.name, gradeLevel: Number(f.gradeLevel) });
       if (modal === 'subject') await post('/academic/subjects', { code: f.code, name: f.name });
       if (modal === 'calendar') await post('/academic/calendar', { date: f.date, name: f.name, isHoliday: f.isHoliday !== false });
+      if (modal === 'range') await post('/academic/calendar/range', { from: f.from, to: f.to, name: f.name });
       setModal(null); reloadAll(); toast('Tersimpan');
     } catch (e: any) { toast(e.message, 'error'); } finally { setBusy(false); }
   }
@@ -87,17 +88,22 @@ export default function Akademik() {
 
       {tab === 'kalender' && (
         <section className="card">
-          <div className="flex justify-between items-center mb-3"><h2 className="font-extrabold text-lg">Kalender akademik</h2><button className="btn-primary !min-h-[44px]" onClick={() => open('calendar', { isHoliday: true })}>Tambah hari libur</button></div>
-          <p className="text-sm text-muted mb-3">Pada hari libur, absensi tidak dapat diisi dan tidak ada pesan terkirim.</p>
+          <div className="flex justify-between items-center mb-3"><h2 className="font-extrabold text-lg">Kalender akademik</h2><div className="flex flex-wrap gap-2"><button className="btn-ghost !min-h-[44px]" onClick={() => open('range', { name: '' })}>Libur beberapa hari</button><button className="btn-ghost !min-h-[44px]" onClick={() => act(`Tambahkan libur nasional tetap tahun ${new Date().getFullYear()} (1 Jan, 1 Mei, 1 Jun, 17 Agu, 25 Des)? Libur yang tanggalnya berubah tiap tahun (Idulfitri, Idul Adha, dll.) tetap Anda tambahkan sendiri.`, () => post('/academic/calendar/national', { year: new Date().getFullYear() }))}>Libur nasional {new Date().getFullYear()}</button><button className="btn-primary !min-h-[44px]" onClick={() => open('calendar', { isHoliday: true })}>Tambah hari libur</button></div></div>
+          <p className="text-sm text-muted mb-3">Pada hari libur, absensi tidak dapat diisi dan tidak ada pesan terkirim ke orang tua (ditunda ke hari ajar berikutnya). Sabtu/Minggu diatur di Pengaturan → Hari ajar.</p>
           <TableWrap><thead><tr><th className="th">Tanggal</th><th className="th">Keterangan</th><th className="th"></th></tr></thead>
             <tbody>{cal.data?.map((c) => <tr key={c.id}><td className="td">{fmtDate(c.date)}</td><td className="td font-semibold">{c.name} {c.isHoliday && <Badge tone="amber">Libur</Badge>}</td><td className="td text-right"><button className="text-[#8E2620] font-bold" onClick={() => act('Hapus entri kalender ini?', () => del(`/academic/calendar/${c.id}`))}>Hapus</button></td></tr>)}</tbody></TableWrap>
         </section>
       )}
 
-      <Modal open={!!modal} onClose={() => setModal(null)} title={{ year: 'Tahun ajaran baru', semester: 'Semester baru', class: 'Kelas baru', subject: 'Mata pelajaran baru', calendar: 'Hari libur baru' }[modal ?? 'year']}>
+      <Modal open={!!modal} onClose={() => setModal(null)} title={{ year: 'Tahun ajaran baru', semester: 'Semester baru', class: 'Kelas baru', subject: 'Mata pelajaran baru', calendar: 'Hari libur baru', range: 'Libur beberapa hari' }[modal ?? 'year']}>
         <div className="space-y-4">
           {modal === 'subject' && <Field label="Kode"><input className="input" value={f.code ?? ''} onChange={(e) => setF({ ...f, code: e.target.value })} placeholder="MTK" /></Field>}
-          {modal === 'calendar' ? (
+          {modal === 'range' ? (
+            <>
+              <div className="grid grid-cols-2 gap-3"><Field label="Dari"><input type="date" className="input" value={f.from ?? ''} onChange={(e) => setF({ ...f, from: e.target.value })} /></Field><Field label="Sampai"><input type="date" className="input" value={f.to ?? ''} onChange={(e) => setF({ ...f, to: e.target.value })} /></Field></div>
+              <Field label="Keterangan"><input className="input" value={f.name ?? ''} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Libur semester / Idulfitri" /></Field>
+            </>
+          ) : modal === 'calendar' ? (
             <>
               <Field label="Tanggal"><input type="date" className="input" value={f.date ?? ''} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
               <Field label="Keterangan"><input className="input" value={f.name ?? ''} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>

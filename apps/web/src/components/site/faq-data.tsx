@@ -38,7 +38,7 @@ export const FAQS: QA[] = [
 
 function Item({ qa, open, onToggle, id }: { qa: QA; open: boolean; onToggle: () => void; id: string }) {
   return (
-    <div className={`rounded-2xl border transition ${open ? 'bg-white border-brand shadow-soft' : 'bg-white/80 border-line'}`}>
+    <div className={`rounded-2xl border transition ${open ? 'bg-surface border-brand shadow-soft' : 'bg-surface/80 border-line'}`}>
       <button type="button" className="w-full flex items-center gap-3 text-left px-5 py-4 min-h-[56px]" aria-expanded={open} aria-controls={id} onClick={onToggle}>
         <span className="font-bold flex-1">{qa.q}</span>
         <span className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-transform ${open ? 'rotate-45 bg-brand text-white' : 'bg-brand-tint text-brand-dark'}`}><Icon name="plus" size={16} stroke={2.6} /></span>
@@ -65,7 +65,7 @@ export function FaqList() {
       <div className="flex flex-wrap gap-2 justify-center mt-5">
         {['Semua', ...CATS].map((c) => (
           <button key={c} type="button" onClick={() => { setCat(c); setOpen(null); }} aria-pressed={cat === c}
-            className={`min-h-[44px] px-4 rounded-2xl text-sm font-bold border-[1.5px] transition ${cat === c ? 'bg-brand-dark text-white border-brand-dark' : 'bg-white border-[#B9CFCC] hover:border-brand'}`}>{c}</button>))}
+            className={`min-h-[44px] px-4 rounded-2xl text-sm font-bold border-[1.5px] transition ${cat === c ? 'bg-brand-dark text-white border-brand-dark' : 'bg-surface border-[#B9CFCC] hover:border-brand'}`}>{c}</button>))}
       </div>
       <div className="mt-8 max-w-3xl mx-auto space-y-3">
         {rows.length === 0 && <p className="text-center text-muted py-10">Tidak ada pertanyaan yang cocok. Coba kata lain, atau tanyakan langsung saat PIC sekolah Anda dihubungi.</p>}
@@ -79,7 +79,7 @@ export function FaqTeaser() {
   const [open, setOpen] = useState<number | null>(0);
   const pick = FAQS.filter((x) => ['Apa itu SABWA?', 'Siapa yang memakai SABWA di sekolah?', 'Apakah siswa ikut memakai aplikasi?', 'Apakah ada syarat dari WhatsApp?', 'Apakah data sekolah saya tercampur dengan sekolah lain?'].includes(x.q));
   return (
-    <section className="py-16 sm:py-24 bg-white/50">
+    <section className="py-16 sm:py-24 bg-surface/50">
       <Wrap>
         <SectionHead title="Pertanyaan yang sering diajukan" />
         <Reveal><div className="max-w-3xl mx-auto space-y-3">{pick.map((x, i) => <Item key={x.q} id={`t-${i}`} qa={x} open={open === i} onToggle={() => setOpen(open === i ? null : i)} />)}</div>

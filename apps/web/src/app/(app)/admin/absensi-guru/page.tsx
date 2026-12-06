@@ -32,14 +32,14 @@ export default function AbsensiGuru() {
       {error && <ErrorBox message={error} onRetry={reload} />}
       {data && (
         <>
-          {isAdmin && !data.holiday && <button className="w-full min-h-[52px] rounded-2xl border-2 border-dashed border-brand bg-brand-soft text-brand-dark font-extrabold mb-4" onClick={() => { const m: any = {}; data.teachers.forEach((t: any) => (m[t.id] = 'HADIR')); setMarks(m); }}>✓ Tandai semua hadir</button>}
-          <ul className="space-y-3 pb-32">{data.teachers.map((t: any) => (
-            <li key={t.id} className="bg-white border border-line rounded-[18px] p-3.5 space-y-2.5"><div className="font-bold">{t.name} <span className="text-xs text-muted font-normal">{t.nip ?? ''}</span></div>
+          {isAdmin && !data.holiday && <button className="w-full min-h-[52px] rounded-2xl border-2 border-dashed border-brand bg-brand-soft text-brand-dark font-extrabold mb-4" onClick={() => { const m: any = {}; data.teachers.forEach((t: any) => (m[t.id] = 'HADIR')); setMarks(m); }}>✓ Hadirkan semua guru</button>}
+          <ul className="grid gap-3 md:grid-cols-2 pb-36">{data.teachers.map((t: any) => (
+            <li key={t.id} className="bg-surface border border-line rounded-[18px] p-3.5 space-y-2.5"><div className="font-bold">{t.name} <span className="text-xs text-muted font-normal">{t.nip ?? ''}</span></div>
               {isAdmin ? <StatusPicker withLate value={marks[t.id] ?? null} onChange={(v) => setMarks((m) => ({ ...m, [t.id]: v }))} disabled={!!data.holiday} /> : <Badge>{t.status ?? 'Belum dicatat'}</Badge>}
-              {isAdmin && <div className="flex"><button className={`min-h-[40px] px-4 rounded-xl text-[13px] font-bold border-[1.5px] ${marks[t.id] === 'DINAS' ? 'bg-[#6B4BC2] text-white border-[#6B4BC2]' : 'bg-white text-[#3E5558] border-[#B9C9C7]'}`} onClick={() => setMarks((m) => ({ ...m, [t.id]: 'DINAS' }))} disabled={!!data.holiday}>Dinas luar</button></div>}
+              {isAdmin && <div className="flex"><button className={`min-h-[40px] px-4 rounded-xl text-[13px] font-bold border-[1.5px] ${marks[t.id] === 'DINAS' ? 'bg-[#6B4BC2] text-white border-[#6B4BC2]' : 'bg-surface text-muted border-[var(--field-border)]'}`} onClick={() => setMarks((m) => ({ ...m, [t.id]: 'DINAS' }))} disabled={!!data.holiday}>Dinas luar</button></div>}
             </li>))}</ul>
           {isAdmin && (
-            <div className="fixed bottom-[60px] lg:bottom-0 inset-x-0 lg:left-[272px] z-20 bg-white border-t border-line px-4 py-3"><div className="max-w-3xl mx-auto flex flex-wrap items-center gap-3">
+            <div className="fixed bottom-[60px] lg:bottom-0 inset-x-0 lg:left-[284px] z-20 bg-surface border-t border-line px-4 py-3"><div className="max-w-3xl mx-auto flex flex-wrap items-center gap-3">
               <div><div className="font-extrabold">{filled} / {total}</div><div className="text-xs text-muted">guru terisi</div></div>
               {hasExisting && <input className="input flex-1 min-w-[180px] !min-h-[44px]" placeholder="Alasan koreksi (wajib)" aria-label="Alasan koreksi" value={reason} onChange={(e) => setReason(e.target.value)} />}
               <button className="btn-primary flex-1 min-w-[160px]" disabled={busy || filled < total || (hasExisting && reason.trim().length < 3) || !!data.holiday} onClick={save}>{filled < total ? 'Lengkapi dulu' : 'Simpan absensi'}</button></div></div>

@@ -115,6 +115,9 @@ model Tenant {
   phone     String?
   timezone  String   @default("Asia/Jakarta")
   isActive  Boolean  @default(true) @map("is_active")
+  waPhoneNumberId String?  @unique @map("wa_phone_number_id")
+  waStatus        String   @default("NONE") @map("wa_status")
+  waConnectedAt   DateTime? @map("wa_connected_at") @db.Timestamptz
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -572,6 +575,7 @@ model SchoolSettings {
   gradeMin             Decimal  @default(0) @map("grade_min") @db.Decimal(5, 2)
   gradeMax             Decimal  @default(100) @map("grade_max") @db.Decimal(5, 2)
   absenceAlertPercent  Int      @default(10) @map("absence_alert_percent") @db.SmallInt
+  teachingDays         Int[]    @default([1, 2, 3, 4, 5]) @map("teaching_days") @db.SmallInt
   updatedAt            DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -690,9 +694,24 @@ model SchoolRegistration {
   consentContact     Boolean  @map("consent_contact")
   ip                 String?
   userAgent          String?  @map("user_agent")
+  tenantId           String?  @map("tenant_id") @db.Uuid
   handledNote        String?  @map("handled_note")
   createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt          DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
   @@map("school_registrations")
+}
+
+model ServicePeriod {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  kind      String
+  startsAt  DateTime @map("starts_at") @db.Timestamptz
+  endsAt    DateTime @map("ends_at") @db.Timestamptz
+  amountIdr Int?     @map("amount_idr")
+  note      String?
+  createdBy String?  @map("created_by") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  @@map("service_periods")
 }

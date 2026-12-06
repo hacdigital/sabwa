@@ -2,13 +2,16 @@ import type { Config } from 'tailwindcss';
 
 // Design tokens EduAttend: teal sekolah + aksen kuning stabilo.
 const config: Config = {
+  darkMode: 'class',
   content: ['./src/**/*.{ts,tsx}'],
   theme: {
     extend: {
       colors: {
-        ink: '#0E2427', muted: '#4F6669', canvas: '#F2F7F6', line: '#DFE9E7',
-        brand: { DEFAULT: '#0E7C7B', hover: '#0A6665', dark: '#0A4F55', deep: '#06363B', soft: '#E6F4F2', tint: '#D5EEEA' },
-        accent: { DEFAULT: '#F5A524', ink: '#3B2800', soft: '#FFF3D6' },
+        // Warna permukaan mengikuti tema (variabel CSS di globals.css): terang dan gelap.
+        ink: 'rgb(var(--ink) / <alpha-value>)', muted: 'rgb(var(--muted) / <alpha-value>)', canvas: 'rgb(var(--canvas) / <alpha-value>)',
+        line: 'rgb(var(--line) / <alpha-value>)', surface: 'rgb(var(--surface) / <alpha-value>)',
+        brand: { DEFAULT: '#0E7C7B', hover: '#0A6665', dark: '#0A4F55', deep: '#06363B', soft: 'rgb(var(--brand-soft) / <alpha-value>)', tint: 'rgb(var(--brand-tint) / <alpha-value>)' },
+        accent: { DEFAULT: '#F5A524', ink: '#3B2800', soft: 'rgb(var(--accent-soft) / <alpha-value>)' },
         st: { hadir: '#0E7C7B', sakit: '#2F5FD0', izin: '#F5A524', alpa: '#C23A32' },
       },
       fontFamily: {

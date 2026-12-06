@@ -22,8 +22,8 @@ export class AttendanceService {
     return today;
   }
 
-  private async holiday(tx: Tx, date: string) {
-    return (await tx.academicCalendar.findFirst({ where: { date: toDbDate(date), isHoliday: true } }))?.name ?? null;
+  private holiday(tx: Tx, tenantId: string, date: string) {
+    return this.access.nonTeachingReason(tx, tenantId, date);
   }
 
   /** Semua siswa aktif kelas harus diberi status (tidak ada ALPA otomatis); siswa di luar kelas ditolak. */
@@ -65,7 +65,7 @@ export class AttendanceService {
       const dayMatches = isoWeekday(date) === sch.dayOfWeek;
       return {
         schedule: { id: sch.id, subject: sch.assignment.subject.name, className: sch.assignment.class.name, classId: sch.classId, startMin: sch.startMin, endMin: sch.endMin },
-        date, dayMatches, holiday: await this.holiday(tx, date), sessionId: session?.id ?? null,
+        date, dayMatches, holiday: await this.holiday(tx, u.tenantId, date), sessionId: session?.id ?? null,
         editable: u.role === 'GURU' ? !session || withinEditWindow(session.createdAt, settings.editWindowHours) : u.role === 'ADMIN',
         correctionNeedsReason: u.role === 'ADMIN',
         students: students.map((s) => ({ id: s.id, name: s.fullName, nis: s.nis, status: rec.get(s.id)?.status ?? null, note: rec.get(s.id)?.note ?? null })),
@@ -82,7 +82,7 @@ export class AttendanceService {
       if (isoWeekday(d.date) !== sch.dayOfWeek) throw new BadRequestException('Tanggal tidak sesuai hari jadwal ini');
       const sem = await tx.semester.findUnique({ where: { id: sch.semesterId } });
       if (!sem || d.date < fromDbDate(sem.startDate) || d.date > fromDbDate(sem.endDate)) throw new BadRequestException('Tanggal di luar periode semester jadwal ini');
-      if (await this.holiday(tx, d.date)) throw new BadRequestException('Tanggal tersebut hari libur pada kalender akademik');
+      if (await this.holiday(tx, u.tenantId, d.date)) throw new BadRequestException('Tanggal tersebut bukan hari ajar (libur)');
 
       const students = await this.access.classStudents(tx, sch.classId);
       this.validateRecords(d.records, students);
@@ -137,7 +137,7 @@ export class AttendanceService {
       const settings = await this.access.settings(tx, u.tenantId);
       const first = rows.reduce<Date | null>((a, r) => (!a || r.recordedAt < a ? r.recordedAt : a), null);
       return {
-        classId, className: cls.name, date, holiday: await this.holiday(tx, date),
+        classId, className: cls.name, date, holiday: await this.holiday(tx, u.tenantId, date),
         editable: u.role === 'ADMIN' ? true : u.role === 'GURU' ? !first || withinEditWindow(first, settings.editWindowHours) : false,
         correctionNeedsReason: u.role === 'ADMIN',
         students: students.map((s) => ({ id: s.id, name: s.fullName, nis: s.nis, status: byStudent.get(s.id)?.status ?? null, note: byStudent.get(s.id)?.note ?? null })),
@@ -149,7 +149,7 @@ export class AttendanceService {
     return this.prisma.forTenant(u.tenantId, async (tx) => {
       await this.access.assertHomeroomOrAdmin(tx, u, d.classId);
       await this.checkDate(tx, u.tenantId, d.date);
-      if (await this.holiday(tx, d.date)) throw new BadRequestException('Tanggal tersebut hari libur pada kalender akademik');
+      if (await this.holiday(tx, u.tenantId, d.date)) throw new BadRequestException('Tanggal tersebut bukan hari ajar (libur)');
       const students = await this.access.classStudents(tx, d.classId);
       this.validateRecords(d.records, students);
       const settings = await this.access.settings(tx, u.tenantId);
@@ -189,13 +189,14 @@ export class AttendanceService {
       const rows = await tx.teacherAttendance.findMany({ where: { date: toDbDate(date) } });
       const by = new Map(rows.map((r) => [r.teacherId, r]));
       // belum dicatat (status null) berbeda dari ALPA
-      return { date, holiday: await this.holiday(tx, date), teachers: teachers.map((t) => ({ id: t.id, name: t.user.fullName, nip: t.nip, status: by.get(t.id)?.status ?? null, note: by.get(t.id)?.note ?? null })) };
+      return { date, holiday: await this.holiday(tx, u.tenantId, date), teachers: teachers.map((t) => ({ id: t.id, name: t.user.fullName, nip: t.nip, status: by.get(t.id)?.status ?? null, note: by.get(t.id)?.note ?? null })) };
     });
   }
 
   async saveTeachers(u: TenantUser, d: { date: string; records: { teacherId: string; status: Status; note?: string }[]; reason?: string }) {
     return this.prisma.forTenant(u.tenantId, async (tx) => {
       await this.checkDate(tx, u.tenantId, d.date);
+      if (await this.holiday(tx, u.tenantId, d.date)) throw new BadRequestException('Tanggal tersebut bukan hari ajar (libur)');
       let changed = 0;
       for (const r of d.records) {
         const t = await tx.teacherProfile.findUnique({ where: { id: r.teacherId } });

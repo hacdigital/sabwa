@@ -3,14 +3,15 @@ import { env } from '../config/env';
 import { backoffDelayMs } from '../common/lib/backoff';
 import { DEFAULT_TEMPLATES, joinList, renderTemplate } from '../common/lib/message';
 import { maskPhone } from '../common/lib/phone';
-import { fromDbDate } from '../common/lib/time';
+import { dateInTz, fromDbDate, zonedToUtc } from '../common/lib/time';
+import { TenantAccess } from '../common/tenant-access.service';
 import { PlanLimits } from '../common/plan-limits.service';
 import type { Tx } from '../common/types';
 import { PrismaService, SystemPrismaService } from '../prisma/prisma.service';
 import { QueueSyncService } from './queue.service';
 import { WaError, WaMessage, WHATSAPP_PROVIDER, WhatsAppProvider } from './whatsapp.provider';
 
-type Plan = { kind: 'send'; msg: WaMessage; contactId: string | null } | { kind: 'cancel'; reason: string } | { kind: 'fail'; reason: string };
+type Plan = { kind: 'send'; msg: WaMessage; contactId: string | null } | { kind: 'cancel'; reason: string } | { kind: 'fail'; reason: string } | { kind: 'defer'; until: Date; reason: string };
 
 const lessonInclude = { session: { include: { schedule: { include: { assignment: { include: { subject: true, class: true } } } } } } } as const;
 
@@ -26,7 +27,7 @@ const lessonInclude = { session: { include: { schedule: { include: { assignment:
 export class DeliveryService {
   private log = new Logger('Delivery');
   constructor(
-    private prisma: PrismaService, private sys: SystemPrismaService, private limits: PlanLimits, private qs: QueueSyncService,
+    private prisma: PrismaService, private sys: SystemPrismaService, private limits: PlanLimits, private qs: QueueSyncService, private access: TenantAccess,
     @Inject(WHATSAPP_PROVIDER) private provider: WhatsAppProvider,
   ) {}
 
@@ -39,6 +40,7 @@ export class DeliveryService {
       UPDATE notification_queue SET status = 'PROCESSING', locked_at = now(), updated_at = now()
       WHERE id IN (
         SELECT id FROM notification_queue WHERE status = 'PENDING' AND scheduled_at <= now()
+          AND tenant_id IN (SELECT id FROM tenants WHERE is_active)
         ORDER BY scheduled_at LIMIT ${limit} FOR UPDATE SKIP LOCKED)
       RETURNING id, tenant_id`;
     return rows.map((r) => ({ id: r.id, tenantId: r.tenant_id }));
@@ -52,6 +54,7 @@ export class DeliveryService {
       const settings = await tx.schoolSettings.findUnique({ where: { tenantId } });
       const plan = await this.plan(tx, tenantId, row, settings);
       if (plan.kind === 'cancel') await tx.notificationQueue.update({ where: { id }, data: { status: 'CANCELLED', lastError: plan.reason, lockedAt: null } });
+      else if (plan.kind === 'defer') await tx.notificationQueue.update({ where: { id }, data: { status: 'PENDING', scheduledAt: plan.until, lastError: plan.reason, lockedAt: null } });
       else if (plan.kind === 'fail') await tx.notificationQueue.update({ where: { id }, data: { status: 'FAILED', lastError: plan.reason, lockedAt: null } });
       else await tx.notificationQueue.update({ where: { id }, data: { attempts: { increment: 1 }, toPhone: plan.msg.to, parentContactId: plan.contactId } });
       return { plan, attemptNo: row.attempts + 1, maxAttempts: settings?.maxAttempts ?? 5 };
@@ -108,6 +111,19 @@ export class DeliveryService {
     const student = await tx.studentProfile.findUnique({ where: { id: row.studentId } });
     const tenant = await tx.tenant.findUnique({ where: { id: tenantId } });
     if (!student || student.deletedAt || !tenant) return { kind: 'cancel', reason: 'Siswa tidak aktif' };
+    if (!tenant.isActive) return { kind: 'cancel', reason: 'Sekolah dinonaktifkan oleh pengelola' };
+
+    // Jangan pernah mengirim pada hari libur (akhir pekan / libur nasional): tunda ke jam kirim pada hari ajar berikutnya.
+    const today = dateInTz(new Date(), tenant.timezone);
+    if (await this.access.nonTeachingReason(tx, tenantId, today)) {
+      const set = await this.access.settings(tx, tenantId);
+      for (let i = 1; i <= 30; i++) {
+        const next = dateInTz(new Date(Date.now() + i * 86_400_000), tenant.timezone);
+        if (!(await this.access.nonTeachingReason(tx, tenantId, next))) return { kind: 'defer', until: zonedToUtc(next, set.sendTime, tenant.timezone), reason: 'Ditunda: hari ini bukan hari ajar (libur)' };
+      }
+      return { kind: 'cancel', reason: 'Tidak ada hari ajar dalam 30 hari ke depan' };
+    }
+    if (env.wa.provider === 'meta' && tenant.waStatus !== 'CONNECTED') return { kind: 'fail', reason: 'WhatsApp sekolah belum tersambung. Hubungi pengelola SABWA.' };
 
     const vars: Record<string, string> = { nama_siswa: student.fullName, tanggal: date, nama_sekolah: tenant.name };
     let detail = 'kehadiran harian sekolah';
@@ -136,6 +152,7 @@ export class DeliveryService {
     const body = tpl?.isActive === false ? DEFAULT_TEMPLATES[row.type as keyof typeof DEFAULT_TEMPLATES] : tpl?.body ?? DEFAULT_TEMPLATES[row.type as keyof typeof DEFAULT_TEMPLATES];
     const msg: WaMessage = {
       to: c.phone,
+      fromPhoneNumberId: tenant.waPhoneNumberId ?? undefined,
       text: renderTemplate(body, vars),
       template: templateName ? { name: templateName, language: env.wa.templateLanguage, params: [student.fullName, date.split('-').reverse().join('-'), detail, tenant.name] } : undefined,
     };
@@ -157,10 +174,11 @@ export class DeliveryService {
     return batch.length;
   }
 
-  async sendTest(tenantId: string, tenantName: string, phoneE164: string) {
+  async sendTest(tenantId: string, tenantName: string, phoneE164: string, fromPhoneNumberId?: string) {
     const date = new Date().toISOString().slice(0, 10);
     const msg: WaMessage = {
       to: phoneE164,
+      fromPhoneNumberId,
       text: `Pesan uji dari ${tenantName}. Bila Anda menerima pesan ini, notifikasi WhatsApp sekolah berfungsi.`,
       template: env.wa.templateDaily ? { name: env.wa.templateDaily, language: env.wa.templateLanguage, params: ['Siswa Uji', date.split('-').reverse().join('-'), 'pesan uji coba', tenantName] } : undefined,
     };

@@ -27,7 +27,7 @@ export default function Beranda() {
         <Wrap className="relative">
           <div className="grid lg:grid-cols-[1.1fr_1fr] gap-14 items-center">
             <div>
-              <div className="rise inline-flex items-center gap-2 rounded-full bg-white/85 border border-white shadow-soft pl-2 pr-4 py-1.5 text-sm font-bold text-brand-dark">
+              <div className="rise inline-flex items-center gap-2 rounded-full bg-surface/85 border border-white shadow-soft pl-2 pr-4 py-1.5 text-sm font-bold text-brand-dark">
                 <span className="live-dot" aria-hidden="true" /> {BRAND.full}
               </div>
               <h1 className="rise font-display text-5xl sm:text-7xl font-extrabold tracking-tight leading-[1.02] mt-6" style={{ animationDelay: '80ms' }}>
@@ -39,7 +39,7 @@ export default function Beranda() {
               <div className="rise mt-8 max-w-xl" style={{ animationDelay: '240ms' }}><NavBoxes /></div>
               <ul className="rise mt-8 flex flex-wrap gap-x-6 gap-y-3 text-sm font-bold" style={{ animationDelay: '320ms' }}>
                 {[['shield', 'Data tiap sekolah terpisah'], ['zap', 'Cepat dipakai di ponsel'], ['chat', 'Notifikasi WhatsApp'], ['download', 'Laporan Excel & PDF']].map(([i, t]) => (
-                  <li key={t} className="flex items-center gap-2"><span className="w-8 h-8 rounded-xl bg-white shadow-soft flex items-center justify-center text-brand"><Icon name={i} size={16} /></span>{t}</li>))}
+                  <li key={t} className="flex items-center gap-2"><span className="w-8 h-8 rounded-xl bg-surface shadow-soft flex items-center justify-center text-brand"><Icon name={i} size={16} /></span>{t}</li>))}
               </ul>
             </div>
             <div className="relative h-[560px] hidden lg:block">
@@ -54,7 +54,7 @@ export default function Beranda() {
       <section className="pb-6">
         <Wrap>
           <Reveal>
-            <div className="rounded-[32px] bg-white/90 border border-white shadow-soft p-6 sm:p-8 grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="rounded-[32px] bg-surface/90 border border-white shadow-soft p-6 sm:p-8 grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
               {[['cal', 'Absensi harian & per mapel', 'Empat status, satu ketukan per siswa.'], ['chat', 'Orang tua langsung tahu', 'Pesan WhatsApp otomatis, ada antrean dan percobaan ulang.'], ['award', 'Nilai & rapor', 'Bobot sendiri, nilai akhir terhitung otomatis.'], ['chart', 'Laporan siap cetak', 'Rekap Excel dan PDF untuk kepala sekolah.']].map(([i, t, d]) => (
                 <div key={t} className="flex gap-3"><IconTile name={i} size={44} /><div><p className="font-extrabold">{t}</p><p className="text-sm text-muted mt-0.5 leading-snug">{d}</p></div></div>))}
             </div>
@@ -81,7 +81,7 @@ export default function Beranda() {
       </section>
 
       {/* PILAR */}
-      <section className="py-16 sm:py-24 bg-white/50">
+      <section className="py-16 sm:py-24 bg-surface/50">
         <Wrap>
           <SectionHead title="Semua yang dibutuhkan sekolah, dalam satu tempat" sub="Setiap bagian dirancang agar mudah dipakai guru yang tidak terbiasa dengan aplikasi." />
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -111,7 +111,7 @@ export default function Beranda() {
       </section>
 
       {/* GURU & ABSENSI */}
-      <section className="py-16 sm:py-24 bg-white/50 overflow-hidden">
+      <section className="py-16 sm:py-24 bg-surface/50 overflow-hidden">
         <Wrap>
           <div className="grid lg:grid-cols-2 gap-12 items-center">
             <Reveal><AttendanceMock /></Reveal>
@@ -143,7 +143,7 @@ export default function Beranda() {
       </section>
 
       {/* GRAFIK */}
-      <section className="py-16 sm:py-24 bg-white/50">
+      <section className="py-16 sm:py-24 bg-surface/50">
         <Wrap>
           <SectionHead title="Kepala sekolah melihat gambaran utuh" sub="Dasbor dan laporan menyajikan tren kehadiran, kelas yang perlu diperhatikan, dan rekap siap unduh." />
           <div className="grid lg:grid-cols-2 gap-6"><Reveal><DashboardMock /></Reveal><Reveal delay={120}><ReportMock /></Reveal></div>

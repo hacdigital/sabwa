@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-   import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
@@ -11,7 +11,7 @@ import { assertEnv, env } from './config/env';
 
 async function bootstrap() {
   assertEnv();
-     const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true }); // rawBody: verifikasi tanda tangan webhook
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true }); // rawBody: verifikasi tanda tangan webhook
   if (env.trustProxy) app.getHttpAdapter().getInstance().set('trust proxy', 1);
   app.useBodyParser('json', { limit: '3mb' }); // impor CSV
   app.use(helmet());

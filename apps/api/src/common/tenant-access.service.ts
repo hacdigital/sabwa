@@ -1,5 +1,8 @@
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import type { Tx, TenantUser } from './types';
+import { isoWeekday, toDbDate } from './lib/time';
+
+const DAY_NAMES = ['', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 
 /** Aturan akses berbasis kepemilikan data (guru hanya kelasnya, wali kelas hanya kelas binaannya). */
 @Injectable()
@@ -20,6 +23,18 @@ export class TenantAccess {
   async settings(tx: Tx, tenantId: string) {
     const s = await tx.schoolSettings.findUnique({ where: { tenantId } });
     return s ?? tx.schoolSettings.create({ data: { tenantId } });
+  }
+
+  /**
+   * Alasan tanggal ini BUKAN hari ajar (null bila hari ajar biasa): libur kalender akademik (libur nasional/sekolah)
+   * atau hari yang tidak termasuk hari ajar sekolah (mis. Sabtu dan Minggu). Dipakai absensi, jadwal, dan pengiriman WhatsApp.
+   */
+  async nonTeachingReason(tx: Tx, tenantId: string, date: string): Promise<string | null> {
+    const cal = await tx.academicCalendar.findFirst({ where: { date: toDbDate(date), isHoliday: true } });
+    if (cal) return cal.name;
+    const s = await this.settings(tx, tenantId);
+    const dow = isoWeekday(date);
+    return s.teachingDays.includes(dow) ? null : `Hari ${DAY_NAMES[dow]} (bukan hari ajar)`;
   }
 
   async timezone(tx: Tx, tenantId: string): Promise<string> {

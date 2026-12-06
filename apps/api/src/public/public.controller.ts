@@ -24,7 +24,7 @@ export class RegistrationDto {
   @IsString() @MinLength(2) @MaxLength(80) city: string;
   @IsOptional() @IsString() @MaxLength(80) district?: string;
   @IsOptional() @Matches(/^\d{5}$/, { message: 'Kode pos terdiri dari 5 angka' }) postalCode?: string;
-  @IsOptional() @IsString() @MaxLength(30) schoolPhone?: string;
+  @IsString() @MinLength(8, { message: 'Nomor telepon/WhatsApp sekolah wajib diisi' }) @MaxLength(30) schoolPhone: string;
   @IsOptional() @IsEmail() @MaxLength(150) schoolEmail?: string;
   @IsOptional() @IsString() @MaxLength(150) website?: string;
   // PIC

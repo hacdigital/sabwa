@@ -17,3 +17,11 @@ Kembalikan image sebelumnya dengan `docker compose up -d --build` pada tag lama.
 ## Operasional
 - Pantau `GET /health`, jumlah antrean PENDING/FAILED (dasbor platform), dan log worker.
 - Worker boleh dijalankan lebih dari satu instance (SKIP LOCKED).
+
+## Vercel (web) + hosting terpisah (API, worker, database)
+Vercel menjalankan **hanya web Next.js** (`apps/web`). API NestJS, worker, dan PostgreSQL berjalan di layanan lain (mis. Railway atau Render). Browser hanya memanggil `https://sabwa.vercel.app/api/*`; Vercel meneruskannya ke API lewat `rewrites`, sehingga cookie sesi tetap satu origin.
+
+1. Database (mis. Railway Postgres): jalankan `db/init/00-roles.sh` sebagai superuser (membuat role `eduattend_app` NOBYPASSRLS dan `eduattend_system` BYPASSRLS), lalu `npm run db:migrate` dengan `DATABASE_URL_MIGRATE`. Pastikan penyedia mengizinkan `BYPASSRLS`; bila tidak, pakai yang memberi akses superuser.
+2. API: service dari `apps/api/Dockerfile` (konteks = akar repo). Env: `DATABASE_URL`, `DATABASE_URL_SYSTEM`, `JWT_SECRET`, `WEB_ORIGIN=https://sabwa.vercel.app`, `COOKIE_SECURE=true`, `TRUST_PROXY=1`, `WA_*`. Port memakai `PORT` otomatis.
+3. Worker: service kedua dari image yang sama, perintah `node apps/api/dist/worker/main.js`, env yang sama.
+4. Vercel: Root Directory `apps/web`, env `API_INTERNAL_URL=https://URL-API-ANDA` (harus ada **sebelum build**), lalu Deploy.

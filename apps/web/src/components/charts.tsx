@@ -85,7 +85,7 @@ export function Donut({ data, size = 176, stroke = 26, center }: { data: Seg[]; 
     <div className="flex flex-col sm:flex-row items-center gap-6">
       <div className="relative shrink-0" style={{ width: size, height: size }}>
         <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" role="img" aria-label={data.map((s) => `${s.label} ${s.value}`).join(', ')}>
-          <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#E6EFEE" strokeWidth={stroke} />
+          <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} style={{ stroke: 'rgb(var(--line))' }} />
           {segs.map((s, i) => (
             <circle key={s.label} cx={size / 2} cy={size / 2} r={r} fill="none" stroke={s.color} strokeWidth={stroke}
               strokeDasharray={`${m ? s.len : 0} ${c}`} strokeDashoffset={-s.off}
@@ -118,7 +118,7 @@ export function BarChart({ data, height = 190 }: { data: { label: string; value:
         <div key={d.label} className="flex-1 flex flex-col items-center justify-end h-full min-w-0 group">
           <span className="text-sm font-extrabold tabular-nums mb-1.5 transition-transform group-hover:-translate-y-0.5">{d.value}</span>
           <div className="w-full rounded-t-2xl relative overflow-hidden" style={{
-            height: m ? `${Math.max(d.value > 0 ? 6 : 2, (d.value / max) * height)}px` : '2px', background: d.value === 0 ? '#E6EFEE' : `linear-gradient(180deg, ${d.color} 0%, ${d.color}CC 100%)`,
+            height: m ? `${Math.max(d.value > 0 ? 6 : 2, (d.value / max) * height)}px` : '2px', background: d.value === 0 ? 'rgb(var(--line))' : `linear-gradient(180deg, ${d.color} 0%, ${d.color}CC 100%)`,
             transition: `height 1s cubic-bezier(.2,.7,.2,1) ${i * 90}ms`,
           }}><span className="absolute inset-x-0 top-0 h-1/2 bg-white/20" /></div>
           <span className="text-xs text-muted mt-2 truncate max-w-full">{d.label}</span>
@@ -157,7 +157,7 @@ export function AreaChart({ points, height = 230, yMax = 100, color = '#0E7C7B',
       </defs>
       {ticks.map((t) => (
         <g key={t}>
-          <line x1={pl} x2={W - pr} y1={y(t)} y2={y(t)} stroke="#DDE8E6" strokeDasharray={t === 0 ? '0' : '4 6'} />
+          <line x1={pl} x2={W - pr} y1={y(t)} y2={y(t)} style={{ stroke: 'rgb(var(--line))' }} strokeDasharray={t === 0 ? '0' : '4 6'} />
           <text x={pl - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill="#4F6669">{Math.round(t)}{unit}</text>
         </g>
       ))}

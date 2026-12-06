@@ -38,10 +38,10 @@ export default function Keunggulan() {
         </Wrap>
       </section>
 
-      <section className="py-14 sm:py-20 bg-white/50">
+      <section className="py-14 sm:py-20 bg-surface/50">
         <Wrap>
           <SectionHead title="Sebelum dan sesudah" />
-          <Reveal><div className="max-w-4xl mx-auto rounded-[28px] overflow-hidden border border-line bg-white shadow-soft">
+          <Reveal><div className="max-w-4xl mx-auto rounded-[28px] overflow-hidden border border-line bg-surface shadow-soft">
             <div className="grid grid-cols-[1fr_1fr_1fr] text-sm font-extrabold bg-[#EEF5F4]"><div className="p-4">Hal</div><div className="p-4 text-[#8E2620]">Cara lama</div><div className="p-4 text-brand-dark">Dengan SABWA</div></div>
             {[['Mencatat absen', 'Buku / kertas', 'Ponsel, tersimpan langsung'], ['Rekap bulanan', 'Manual', 'Otomatis'], ['Kabar ke orang tua', 'Telepon satu per satu', 'WhatsApp otomatis'], ['Nilai akhir', 'Hitung sendiri', 'Otomatis berbobot'], ['Pantauan pimpinan', 'Menunggu laporan', 'Dasbor langsung']].map(([a, b, c]) => (
               <div key={a} className="grid grid-cols-3 border-t border-line text-sm"><div className="p-4 font-bold">{a}</div><div className="p-4 text-muted">{b}</div><div className="p-4 font-semibold">{c}</div></div>))}
@@ -63,7 +63,7 @@ export default function Keunggulan() {
         </Wrap>
       </section>
 
-      <section id="peran" className="scroll-mt-28 py-14 sm:py-20 bg-white/50">
+      <section id="peran" className="scroll-mt-28 py-14 sm:py-20 bg-surface/50">
         <Wrap>
           <SectionHead title="Manfaat bagi tiap peran" />
           <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-5">
@@ -85,7 +85,7 @@ export default function Keunggulan() {
         </Wrap>
       </section>
 
-      <section id="batasan" className="scroll-mt-28 py-14 sm:py-20 bg-white/50">
+      <section id="batasan" className="scroll-mt-28 py-14 sm:py-20 bg-surface/50">
         <Wrap>
           <SectionHead title="Yang perlu Anda ketahui" sub="Supaya tidak ada kejutan." />
           <div className="max-w-3xl mx-auto grid gap-4">

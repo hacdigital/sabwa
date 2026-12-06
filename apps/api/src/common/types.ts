@@ -11,6 +11,8 @@ export interface AuthUser {
   email: string;
   teacherId: string | null;
   mustChangePassword: boolean;
+  /** true bila super admin sedang mengelola sekolah (mode dukungan): bertindak sebagai ADMIN sekolah itu. */
+  support?: boolean;
 }
 
 /** Pengguna sekolah (tenantId pasti ada). */

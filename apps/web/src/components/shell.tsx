@@ -4,8 +4,10 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Icon, Logo } from './icons';
 import { LoadingBlock } from './ui';
-import { TZ, initials, v } from '@/lib/format';
-import { navFor, useAuth, type NavItem } from '@/lib/auth';
+import { ThemeToggle } from './theme';
+import { TZ, fmtDay, initials, v } from '@/lib/format';
+import { post } from '@/lib/api';
+import { navFor, useAuth, type Me, type NavItem } from '@/lib/auth';
 
 const ROLE_LABEL = { PLATFORM_ADMIN: 'Pengelola platform', ADMIN: 'Admin sekolah', KEPSEK: 'Kepala sekolah', GURU: 'Guru', SISWA: 'Siswa' } as const;
 
@@ -26,6 +28,28 @@ function NavLink({ item, active }: { item: NavItem; active: boolean }) {
   );
 }
 
+/** Mode dukungan: super admin sedang bertindak sebagai admin sekolah. Selalu terlihat agar tidak tertukar. */
+function SupportBanner({ school }: { school: string }) {
+  const [busy, setBusy] = useState(false);
+  const exit = async () => { setBusy(true); try { await post('/auth/support-exit'); location.href = '/platform/sekolah'; } catch { setBusy(false); } };
+  return (
+    <div role="status" className="sticky top-0 lg:top-16 z-20 flex flex-wrap items-center justify-between gap-3 px-4 sm:px-8 py-2.5 text-sm font-bold text-accent-ink" style={{ background: 'linear-gradient(90deg,#FFC15C,#F5A524)' }}>
+      <span className="flex items-center gap-2"><Icon name="shield" size={18} />Mode kelola sekolah: {school}. Perubahan tercatat atas nama Super Admin.</span>
+      <button onClick={exit} disabled={busy} className="rounded-xl bg-surface/80 hover:bg-surface px-3 min-h-[36px] font-extrabold">{busy ? 'Keluar…' : 'Kembali ke Super Admin'}</button>
+    </div>
+  );
+}
+
+/** Pengingat masa layanan untuk admin/kepsek sekolah. Aplikasi tetap bisa dipakai; hanya pengelola yang dapat menonaktifkan. */
+function ServiceBanner({ service }: { service: NonNullable<Me['service']> }) {
+  const over = service.daysLeft <= 0;
+  const text = over
+    ? 'Masa layanan sekolah telah melewati jatuh tempo. Mohon hubungi pengelola SABWA untuk konfirmasi perpanjangan.'
+    : `Masa layanan sekolah berakhir ${service.daysLeft} hari lagi (${fmtDay(service.endsAt)}). Hubungi pengelola SABWA untuk perpanjangan.`;
+  const cls = service.level === 'danger' ? 'bg-[#FDEDEC] text-[#8E2620]' : service.level === 'warn' ? 'bg-[#FFF3D6] text-[#6B4600]' : 'bg-brand-soft text-brand-dark';
+  return <div role="status" className={`px-4 sm:px-8 py-2.5 text-sm font-semibold flex items-center gap-2 ${cls}`}><Icon name="clock" size={18} />{text}</div>;
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const { me, loading, logout } = useAuth();
   const path = usePathname();
@@ -41,7 +65,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   if (loading || !me) return <div className="p-8 max-w-xl mx-auto"><LoadingBlock /></div>;
   const { main, wali } = navFor(me);
-  const isActive = (h: string) => path === h || (h !== '/dashboard' && path.startsWith(h + '/'));
+  const isActive = (h: string) => path === h || (h !== '/dashboard' && h !== '/platform' && path.startsWith(h + '/'));
   const dateText = now?.toLocaleDateString('id-ID', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) ?? '';
   const timeText = now?.toLocaleTimeString('id-ID', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).replace('.', ':') ?? '';
 
@@ -70,7 +94,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen lg:flex">
-      <aside className="hidden lg:block w-[284px] shrink-0 text-white p-5 sticky top-0 h-screen overflow-y-auto overflow-x-hidden relative" style={{ background: 'linear-gradient(170deg,#0B5A5F 0%,#0A4F55 45%,#06363B 100%)' }}>
+      <aside className="hidden lg:block w-[284px] shrink-0 text-white p-5 sticky top-0 self-start h-screen h-[100dvh] overflow-y-auto overflow-x-hidden overscroll-contain" style={{ background: 'linear-gradient(170deg,#0B5A5F 0%,#0A4F55 45%,#06363B 100%)' }}>
         <div className="absolute inset-0 dots pointer-events-none" aria-hidden="true" />
         <div className="blob absolute -top-24 -left-20 w-72 h-72 rounded-full bg-[#14958F]/40 blur-3xl pointer-events-none" aria-hidden="true" />
         <div className="blob absolute -bottom-28 -right-24 w-72 h-72 rounded-full bg-accent/20 blur-3xl pointer-events-none" style={{ ...v(2) }} aria-hidden="true" />
@@ -78,21 +102,22 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="topbar hidden lg:flex sticky top-0 z-20 h-16 items-center justify-between px-8 backdrop-blur-xl bg-white/60 border-b border-white">
+        <header className="topbar hidden lg:flex sticky top-0 z-20 h-16 items-center justify-between px-8 backdrop-blur-xl bg-surface/60 border-b border-white">
           <div className="flex items-center gap-3 text-sm">
             <span className="live-dot w-2.5 h-2.5 rounded-full bg-accent" aria-hidden="true" />
             <span className="font-bold">{dateText}</span>
             <span className="px-2.5 py-1 rounded-full bg-brand-tint text-brand-dark font-extrabold tabular-nums">{timeText} WIB</span>
           </div>
           <div className="flex items-center gap-3">
-            <span className="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-full bg-white border border-line text-sm font-semibold"><Icon name="building" size={16} />{me.school?.name ?? 'Platform'}</span>
+            <ThemeToggle />
+            <span className="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface border border-line text-sm font-semibold"><Icon name="building" size={16} />{me.school?.name ?? 'Platform'}</span>
             <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#14958F] to-[#0A4F55] text-white font-extrabold text-sm flex items-center justify-center shadow-glow" title={me.user.fullName}>{initials(me.user.fullName)}</div>
           </div>
         </header>
 
         <div className="lg:hidden sticky top-0 z-30 text-white flex items-center justify-between px-4 h-14 no-print" style={{ background: 'linear-gradient(90deg,#0A4F55,#06363B)' }}>
           <div className="flex items-center gap-2"><Logo size={30} /><span className="font-display font-extrabold">SABWA</span></div>
-          <button onClick={() => setOpen(true)} aria-label="Buka menu" className="w-11 h-11 rounded-xl hover:bg-white/10 flex items-center justify-center"><Icon name="menu" /></button>
+          <div className="flex items-center gap-1"><ThemeToggle onDark /><button onClick={() => setOpen(true)} aria-label="Buka menu" className="w-11 h-11 rounded-xl hover:bg-white/10 flex items-center justify-center"><Icon name="menu" /></button></div>
         </div>
         {open && (
           <div className="fade lg:hidden fixed inset-0 z-40 bg-[rgba(6,54,59,0.6)] backdrop-blur-sm" onClick={() => setOpen(false)}>
@@ -102,10 +127,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         )}
 
+        {me.user.support && <SupportBanner school={me.school?.name ?? ''} />}
+        {!me.user.support && me.service && <ServiceBanner service={me.service} />}
         <main className="flex-1 min-w-0 p-4 sm:p-8 pb-28 lg:pb-10">{children}</main>
       </div>
 
-      <nav aria-label="Menu cepat" className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/90 backdrop-blur-xl border-t border-line grid px-2 pt-1.5 pb-2 no-print" style={{ gridTemplateColumns: `repeat(${bottom.length}, minmax(0,1fr))` }}>
+      <nav aria-label="Menu cepat" className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-surface/90 backdrop-blur-xl border-t border-line grid px-2 pt-1.5 pb-2 no-print" style={{ gridTemplateColumns: `repeat(${bottom.length}, minmax(0,1fr))` }}>
         {bottom.map((i) => (
           <Link key={i.href} href={i.href} aria-current={isActive(i.href) ? 'page' : undefined} className="flex flex-col items-center justify-center gap-0.5 min-h-[56px] text-[11px] font-bold">
             <span className={`w-14 h-8 rounded-full flex items-center justify-center transition-all duration-300 ${isActive(i.href) ? 'bg-brand text-white shadow-glow' : 'text-muted'}`}><Icon name={i.icon} size={21} /></span>

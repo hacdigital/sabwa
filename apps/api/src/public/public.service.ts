@@ -26,6 +26,8 @@ export class PublicService {
     if (!d.consentData || !d.consentContact) throw new BadRequestException('Persetujuan pemrosesan data dan dihubungi wajib dicentang');
     const wa = normalizeIdPhone(d.picWhatsapp);
     if (!wa) throw new BadRequestException('Nomor WhatsApp PIC tidak valid. Gunakan format 08xxxxxxxxxx atau +628xxxxxxxxxx');
+    const schoolWa = normalizeIdPhone(d.schoolPhone);
+    if (!schoolWa) throw new BadRequestException('Nomor telepon/WhatsApp sekolah tidak valid. Gunakan format 08xxxxxxxxxx atau +628xxxxxxxxxx');
     const alt = d.picPhoneAlt ? normalizeIdPhone(d.picPhoneAlt) : null;
     if (d.picPhoneAlt && !alt) throw new BadRequestException('Nomor telepon alternatif tidak valid');
     const prin = d.principalPhone ? normalizeIdPhone(d.principalPhone) : null;
@@ -47,7 +49,7 @@ export class PublicService {
             refCode: code,
             schoolName: d.schoolName.trim(), npsn: clean(d.npsn), schoolLevel: d.schoolLevel, ownership: d.ownership, accreditation: d.accreditation ?? null,
             address: d.address.trim(), province: d.province.trim(), city: d.city.trim(), district: clean(d.district), postalCode: clean(d.postalCode),
-            schoolPhone: clean(d.schoolPhone), schoolEmail: clean(d.schoolEmail)?.toLowerCase() ?? null, website: clean(d.website),
+            schoolPhone: schoolWa, schoolEmail: clean(d.schoolEmail)?.toLowerCase() ?? null, website: clean(d.website),
             picName: d.picName.trim(), picPosition: d.picPosition, picNip: clean(d.picNip), picEmail: email, picWhatsapp: wa, picPhoneAlt: alt,
             bestContactTime: d.bestContactTime ?? null, principalName: clean(d.principalName), principalPhone: prin,
             studentCount: d.studentCount, teacherCount: d.teacherCount, classCount: d.classCount, schoolDays: d.schoolDays,

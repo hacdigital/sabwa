@@ -19,20 +19,20 @@ class TeacherPatchDto {
 }
 class KepsekDto { @IsString() @MinLength(2) @MaxLength(120) fullName: string; @IsEmail() @MaxLength(200) email: string; }
 class ImportDto { @IsString() @MaxLength(2_000_000) csv: string; }
-class ContactDto {
+export class ContactDto {
   @IsString() @MinLength(2) @MaxLength(120) name: string;
   @IsOptional() @IsString() @MaxLength(40) relation?: string;
   @IsString() @MaxLength(30) phone: string;
   @IsOptional() @IsBoolean() isPrimary?: boolean;
 }
-class ContactPatchDto {
+export class ContactPatchDto {
   @IsOptional() @IsString() @MaxLength(120) name?: string;
   @IsOptional() @IsString() @MaxLength(40) relation?: string;
   @IsOptional() @IsString() @MaxLength(30) phone?: string;
   @IsOptional() @IsBoolean() isPrimary?: boolean;
 }
-class VerifyDto { @IsBoolean() verified: boolean; @IsBoolean() waConsent: boolean; }
-class StudentDto {
+export class VerifyDto { @IsBoolean() verified: boolean; @IsBoolean() waConsent: boolean; }
+export class StudentDto {
   @IsString() @MinLength(2) @MaxLength(150) fullName: string;
   @IsOptional() @IsString() @MaxLength(30) nis?: string;
   @IsOptional() @IsString() @MaxLength(30) nisn?: string;
@@ -41,7 +41,7 @@ class StudentDto {
   @IsOptional() @IsUUID() classId?: string;
   @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => ContactDto) contacts?: ContactDto[];
 }
-class StudentPatchDto {
+export class StudentPatchDto {
   @IsOptional() @IsString() @MaxLength(150) fullName?: string;
   @IsOptional() @IsString() @MaxLength(30) nis?: string;
   @IsOptional() @IsString() @MaxLength(30) nisn?: string;
@@ -49,7 +49,7 @@ class StudentPatchDto {
   @IsOptional() @IsInt() entryYear?: number;
   @IsOptional() @IsEnum(['AKTIF', 'LULUS', 'PINDAH', 'NONAKTIF']) status?: 'AKTIF' | 'LULUS' | 'PINDAH' | 'NONAKTIF';
 }
-class MoveDto { @IsUUID() classId: string; }
+export class MoveDto { @IsUUID() classId: string; }
 
 @Controller()
 export class PeopleController {

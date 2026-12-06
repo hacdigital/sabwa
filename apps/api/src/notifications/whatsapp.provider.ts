@@ -6,6 +6,8 @@ export interface WaMessage {
   to: string; // E.164, mis. +6281234567890
   text: string; // dipakai bila tidak ada template (hanya terkirim di dalam jendela layanan 24 jam WhatsApp)
   template?: { name: string; language: string; params: string[] };
+  /** ID nomor WhatsApp pengirim (nomor sekolah). Kosong = nomor bawaan dari WA_PHONE_NUMBER_ID. */
+  fromPhoneNumberId?: string;
 }
 export interface WaResult { messageId: string; raw?: unknown }
 
@@ -35,7 +37,9 @@ export class MockWhatsAppProvider extends WhatsAppProvider {
 export class MetaCloudProvider extends WhatsAppProvider {
   readonly name = 'meta';
   async send(msg: WaMessage): Promise<WaResult> {
-    const { token, phoneNumberId, apiVersion } = env.wa;
+    const { token, apiVersion } = env.wa;
+    const phoneNumberId = msg.fromPhoneNumberId || env.wa.phoneNumberId;
+    if (!phoneNumberId) throw new WaError('Nomor WhatsApp sekolah belum tersambung', false);
     const to = msg.to.replace(/^\+/, '');
     const body = msg.template
       ? {

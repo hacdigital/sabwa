@@ -36,7 +36,7 @@ npm run dev:api & npm run dev:worker & npm run dev:web
 ```
 Web: http://localhost:3000 · Swagger (non-produksi): http://localhost:4000/docs
 
-Akun seed (kata sandi `Demo12345!`): `platform@eduattend.test`, `admin@smp-contoh.test`, `kepsek@smp-contoh.test`, `guru1…guru6@smp-contoh.test` (guru1 adalah wali kelas 8B). **Jangan jalankan seed di produksi.**
+Seed membuat super admin (dari `SUPERADMIN_EMAIL` / `SUPERADMIN_PASSWORD` di `.env`) dan 4 sekolah contoh (tiap sekolah: 1 admin, 1 kepsek, 10 guru, 15 kelas x 20 siswa). Daftar email dan kata sandi awal semua akun sekolah ditulis ke `akun-demo.csv` (tidak ikut Git). Membangun ulang dari nol: `npm run db:reset-seed` (menghapus semua data development). **Jangan jalankan seed di produksi.**
 
 ## Tes
 ```bash

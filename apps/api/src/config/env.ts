@@ -13,7 +13,7 @@ const isProd = nodeEnv === 'production';
 export const env = {
   nodeEnv,
   isProd,
-  port: Number(process.env.API_PORT ?? 4000),
+  port: Number(process.env.API_PORT ?? process.env.PORT ?? 4000),
   webOrigin: required('WEB_ORIGIN', isProd ? undefined : 'http://localhost:3000'),
   databaseUrl: required('DATABASE_URL'),
   databaseUrlSystem: required('DATABASE_URL_SYSTEM'),
@@ -51,7 +51,7 @@ export function assertEnv(): void {
     if (env.wa.provider === 'mock') throw new Error('WA_PROVIDER=mock tidak diizinkan di produksi');
     if (!env.cookieSecure) throw new Error('COOKIE_SECURE harus aktif di produksi (gunakan HTTPS)');
   }
-  if (env.wa.provider === 'meta' && (!env.wa.token || !env.wa.phoneNumberId)) {
-    throw new Error('WA_ACCESS_TOKEN dan WA_PHONE_NUMBER_ID wajib diisi untuk WA_PROVIDER=meta');
+  if (env.wa.provider === 'meta' && !env.wa.token) {
+    throw new Error('WA_ACCESS_TOKEN wajib diisi untuk WA_PROVIDER=meta (ID nomor tiap sekolah diatur super admin)');
   }
 }

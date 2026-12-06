@@ -41,7 +41,7 @@ export default function Tampilan() {
       <ShowRow id="impor" tone="red" icon="download" flip title="Impor data dari CSV" text="Pindahkan data siswa dan guru dari berkas yang sudah ada. Pemeriksaan dilakukan sebelum data masuk." points={['Satu baris salah membatalkan seluruh impor', 'Pesan galat menyebut nomor baris', 'Nomor WhatsApp orang tua dinormalisasi']}><ImportMock /></ShowRow>
       <ShowRow id="pengaturan" tone="ink" icon="gear" title="Pengaturan dan kesiapan sekolah" text="Daftar periksa membantu admin tahu apa yang masih perlu disiapkan sebelum sekolah benar-benar berjalan." points={['Profil sekolah, tahun ajaran, semester', 'Kelas, mapel, guru, siswa', 'Uji kirim WhatsApp']}><SetupMock /></ShowRow>
 
-      <section className="py-16 sm:py-24 bg-white/50">
+      <section className="py-16 sm:py-24 bg-surface/50">
         <Wrap>
           <SectionHead title="Satu hari bersama SABWA" sub="Contoh alur dari pagi sampai sore." />
           <div className="relative max-w-3xl mx-auto">

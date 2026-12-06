@@ -11,6 +11,8 @@ class ClassDto { @IsString() @MinLength(1) @MaxLength(30) name: string; @IsInt()
 class ClassPatchDto { @IsOptional() @IsString() @MaxLength(30) name?: string; @IsOptional() @IsInt() @Min(1) @Max(13) gradeLevel?: number; }
 class SubjectDto { @IsString() @MinLength(2) @MaxLength(20) code: string; @IsString() @MinLength(2) @MaxLength(100) name: string; }
 class SubjectPatchDto { @IsOptional() @IsString() @MaxLength(20) code?: string; @IsOptional() @IsString() @MaxLength(100) name?: string; }
+class RangeDto { @Matches(DATE) from: string; @Matches(DATE) to: string; @IsString() @MinLength(2) @MaxLength(120) name: string; }
+class YearOnlyDto { @IsInt() @Min(2020) @Max(2100) year: number; }
 class CalendarDto { @Matches(DATE) date: string; @IsString() @MaxLength(120) name: string; @IsOptional() @IsBoolean() isHoliday?: boolean; }
 
 @Controller('academic')
@@ -37,5 +39,7 @@ export class AcademicController {
 
   @Get('calendar') calendar(@TenantCtx() u: TenantUser, @Query('from') from?: string, @Query('to') to?: string) { return this.s.calendar(u, from, to); }
   @Roles('ADMIN') @Post('calendar') addCalendar(@TenantCtx() u: TenantUser, @Body() d: CalendarDto) { return this.s.addCalendar(u, d); }
+  @Roles('ADMIN') @Post('calendar/national') addNational(@TenantCtx() u: TenantUser, @Body() d: YearOnlyDto) { return this.s.addNationalFixed(u, d.year); }
+  @Roles('ADMIN') @Post('calendar/range') addRange(@TenantCtx() u: TenantUser, @Body() d: RangeDto) { return this.s.addCalendarRange(u, d); }
   @Roles('ADMIN') @Delete('calendar/:id') removeCalendar(@TenantCtx() u: TenantUser, @Param('id', ParseUUIDPipe) id: string) { return this.s.removeCalendar(u, id); }
 }

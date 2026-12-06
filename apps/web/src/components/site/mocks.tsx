@@ -8,7 +8,7 @@ import { STATUS_STYLE } from '@/lib/format';
 
 export function MockWindow({ title, children, className = '' }: { title: string; children: ReactNode; className?: string }) {
   return (
-    <div className={`rounded-[26px] bg-white border border-line shadow-lift overflow-hidden ${className}`}>
+    <div className={`rounded-[26px] bg-surface border border-line shadow-lift overflow-hidden ${className}`}>
       <div className="flex items-center gap-2 px-4 h-11 bg-[#EEF5F4] border-b border-line">
         <span className="w-3 h-3 rounded-full bg-[#F2776D]" /><span className="w-3 h-3 rounded-full bg-[#F5C14E]" /><span className="w-3 h-3 rounded-full bg-[#5CC48A]" />
         <span className="ml-3 text-xs font-bold text-muted truncate">{title}</span>
@@ -72,7 +72,7 @@ export function AttendanceMock() {
       <div className="flex-1 overflow-hidden p-3 space-y-2">
         <div className="rounded-xl border-2 border-dashed border-brand bg-brand-soft text-brand-dark text-[12px] font-extrabold py-2 text-center flex items-center justify-center gap-1.5"><Icon name="check" size={14} stroke={2.6} />Tandai semua hadir</div>
         {STUDENTS.map(([n, st]) => (
-          <div key={n} className="bg-white rounded-2xl border border-line p-2.5">
+          <div key={n} className="bg-surface rounded-2xl border border-line p-2.5">
             <div className="flex items-center gap-2 mb-2"><span className="w-7 h-7 rounded-full bg-brand-tint text-brand-dark text-[10px] font-extrabold flex items-center justify-center">{n.split(' ').map((x) => x[0]).slice(0, 2).join('')}</span><span className="text-[12px] font-bold">{n}</span></div>
             <div className="flex gap-1">{OPTS.map(([k, l]) => {
               const on = st === k; const s = STATUS_STYLE[k];
@@ -81,7 +81,7 @@ export function AttendanceMock() {
           </div>
         ))}
       </div>
-      <div className="p-3 bg-white border-t border-line flex items-center gap-3"><div><div className="text-sm font-extrabold leading-tight">24 / 24</div><div className="text-[10px] text-muted">siswa terisi</div></div><div className="flex-1 rounded-xl text-center text-white text-[13px] font-extrabold py-2.5" style={{ background: 'linear-gradient(135deg,#14958F,#0A5F63)' }}>Simpan absensi</div></div>
+      <div className="p-3 bg-surface border-t border-line flex items-center gap-3"><div><div className="text-sm font-extrabold leading-tight">24 / 24</div><div className="text-[10px] text-muted">siswa terisi</div></div><div className="flex-1 rounded-xl text-center text-white text-[13px] font-extrabold py-2.5" style={{ background: 'linear-gradient(135deg,#14958F,#0A5F63)' }}>Simpan absensi</div></div>
     </PhoneFrame>
   );
 }
@@ -94,14 +94,14 @@ export function WaMock() {
         <div><p className="font-bold text-sm leading-tight">SMP Contoh Nusantara</p><p className="text-[10px] text-white/70">Akun bisnis</p></div>
       </div>
       <div className="flex-1 p-3 space-y-2.5 overflow-hidden" style={{ background: '#ECE5DD' }}>
-        <p className="mx-auto w-fit rounded-lg bg-white/70 px-2.5 py-1 text-[10px] font-bold text-muted">Hari ini</p>
-        <div className="rise rounded-2xl rounded-tl-sm bg-white p-3 shadow-sm max-w-[92%]" style={{ ['--i' as string]: 1 } as React.CSSProperties}>
+        <p className="mx-auto w-fit rounded-lg bg-surface/70 px-2.5 py-1 text-[10px] font-bold text-muted">Hari ini</p>
+        <div className="rise rounded-2xl rounded-tl-sm bg-surface p-3 shadow-sm max-w-[92%]" style={{ ['--i' as string]: 1 } as React.CSSProperties}>
           <p className="text-[12px] leading-snug">Yth. Orang tua/wali dari <b>Bagas Saputra</b> (kelas 8A).</p>
           <p className="text-[12px] leading-snug mt-1.5">Hari ini ananda tercatat <b>tidak hadir tanpa keterangan</b>. Mohon konfirmasi kepada wali kelas bila ada kendala.</p>
           <p className="text-[12px] leading-snug mt-1.5">Terima kasih. — SMP Contoh Nusantara</p>
           <p className="text-[10px] text-muted text-right mt-1.5 flex items-center justify-end gap-1">17.00 <span className="text-[#34B7F1]"><Icon name="check" size={11} stroke={3} /></span></p>
         </div>
-        <div className="rise rounded-2xl rounded-tl-sm bg-white p-3 shadow-sm max-w-[80%]" style={{ ['--i' as string]: 3 } as React.CSSProperties}>
+        <div className="rise rounded-2xl rounded-tl-sm bg-surface p-3 shadow-sm max-w-[80%]" style={{ ['--i' as string]: 3 } as React.CSSProperties}>
           <p className="text-[12px] leading-snug">Terima kasih, Bu. Bagas sakit demam, suratnya menyusul besok.</p>
           <p className="text-[10px] text-muted text-right mt-1">17.12</p>
         </div>

@@ -115,14 +115,14 @@ export function PageHero({ icon, title, sub, chips, children }: { icon: string; 
       <Wrap className="relative">
         <div className="grid lg:grid-cols-[1.2fr_1fr] gap-12 items-center">
           <div>
-            <div className="rise inline-flex items-center gap-2 rounded-full bg-white/80 border border-white shadow-soft pl-2 pr-4 py-1.5 text-sm font-bold text-brand-dark"><IconTile name={icon} size={30} /> {BRAND.name}</div>
+            <div className="rise inline-flex items-center gap-2 rounded-full bg-surface/80 border border-white shadow-soft pl-2 pr-4 py-1.5 text-sm font-bold text-brand-dark"><IconTile name={icon} size={30} /> {BRAND.name}</div>
             <h1 className="rise font-display text-4xl sm:text-6xl font-extrabold tracking-tight leading-[1.04] mt-5" style={{ animationDelay: '80ms' }}>{title}</h1>
             <p className="rise text-lg sm:text-xl text-muted mt-5 max-w-2xl leading-relaxed" style={{ animationDelay: '160ms' }}>{sub}</p>
             {chips && (
               <div className="rise mt-7 flex flex-wrap gap-2.5" style={{ animationDelay: '240ms' }}>
                 {chips.map((c) => {
                   const inner = <><Icon name={c.icon} size={16} />{c.label}</>;
-                  const cls = 'inline-flex items-center gap-2 rounded-full bg-white border border-line px-3.5 py-2 text-sm font-bold shadow-soft transition hover:-translate-y-0.5 hover:border-brand';
+                  const cls = 'inline-flex items-center gap-2 rounded-full bg-surface border border-line px-3.5 py-2 text-sm font-bold shadow-soft transition hover:-translate-y-0.5 hover:border-brand';
                   return c.href ? <a key={c.label} href={c.href} className={cls}>{inner}</a> : <span key={c.label} className={cls}>{inner}</span>;
                 })}
               </div>

@@ -164,6 +164,30 @@ export class AcademicService {
     });
   }
 
+  /** Libur nasional TETAP tanggal setiap tahun. Libur keagamaan/cuti bersama berubah tiap tahun: admin menambahkannya sendiri sesuai SKB. */
+  addNationalFixed(u: TenantUser, year: number) {
+    const list: [string, string][] = [['01-01', 'Tahun Baru Masehi'], ['05-01', 'Hari Buruh Internasional'], ['06-01', 'Hari Lahir Pancasila'], ['08-17', 'Hari Kemerdekaan RI'], ['12-25', 'Hari Raya Natal']];
+    return this.prisma.forTenant(u.tenantId, async (tx) => {
+      const r = await tx.academicCalendar.createMany({ data: list.map(([md, name]) => ({ tenantId: u.tenantId, date: toDbDate(`${year}-${md}`), name, isHoliday: true })), skipDuplicates: true });
+      await this.audit.log(tx, { tenantId: u.tenantId, actorId: u.id, action: 'CREATE', entity: 'calendar', data: { nationalFixed: year, added: r.count } });
+      return { added: r.count };
+    });
+  }
+
+  /** Libur rentang tanggal (mis. libur semester, ujian). Maksimal 120 hari sekali tambah. */
+  addCalendarRange(u: TenantUser, d: { from: string; to: string; name: string }) {
+    const a = toDbDate(d.from), b = toDbDate(d.to);
+    const days = Math.round((b.getTime() - a.getTime()) / 86_400_000) + 1;
+    if (days < 1) throw new BadRequestException('Tanggal selesai harus sama atau setelah tanggal mulai');
+    if (days > 120) throw new BadRequestException('Rentang libur maksimal 120 hari sekali tambah');
+    return this.prisma.forTenant(u.tenantId, async (tx) => {
+      const data = Array.from({ length: days }, (_, i) => ({ tenantId: u.tenantId, date: new Date(a.getTime() + i * 86_400_000), name: d.name, isHoliday: true }));
+      const r = await tx.academicCalendar.createMany({ data, skipDuplicates: true });
+      await this.audit.log(tx, { tenantId: u.tenantId, actorId: u.id, action: 'CREATE', entity: 'calendar', data: { ...d, added: r.count } });
+      return { added: r.count };
+    });
+  }
+
   removeCalendar(u: TenantUser, id: string) {
     return this.prisma.forTenant(u.tenantId, async (tx) => {
       await tx.academicCalendar.delete({ where: { id } });

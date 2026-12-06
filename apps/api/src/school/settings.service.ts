@@ -9,7 +9,7 @@ import { PrismaService } from '../prisma/prisma.service';
 export interface SettingsPatch {
   notificationsEnabled?: boolean; dailyNotifEnabled?: boolean; lessonNotifEnabled?: boolean; digestMode?: boolean;
   sendTime?: string; requireVerifiedPhone?: boolean; maxAttempts?: number; editWindowHours?: number;
-  gradeMin?: number; gradeMax?: number; absenceAlertPercent?: number;
+  gradeMin?: number; gradeMax?: number; absenceAlertPercent?: number; teachingDays?: number[];
 }
 
 @Injectable()
@@ -24,6 +24,7 @@ export class SettingsService {
   }
 
   async update(u: TenantUser, d: SettingsPatch) {
+    if (d.teachingDays && d.teachingDays.length === 0) throw new BadRequestException('Pilih minimal satu hari ajar');
     if (d.gradeMin !== undefined && d.gradeMax !== undefined && d.gradeMin >= d.gradeMax) throw new BadRequestException('Nilai minimum harus lebih kecil dari maksimum');
     return this.prisma.forTenant(u.tenantId, async (tx) => {
       const cur = await this.access.settings(tx, u.tenantId);
@@ -38,7 +39,7 @@ export class SettingsService {
         if (!tested) problems.push('uji kirim WhatsApp belum berhasil (menu Notifikasi › Uji kirim)');
         if (problems.length) throw new BadRequestException(`Notifikasi belum dapat diaktifkan: ${problems.join('; ')}.`);
       }
-      const updated = await tx.schoolSettings.update({ where: { tenantId: u.tenantId }, data: d });
+      const updated = await tx.schoolSettings.update({ where: { tenantId: u.tenantId }, data: { ...d, ...(d.teachingDays ? { teachingDays: [...new Set(d.teachingDays)].sort() } : {}) } });
       await this.audit.log(tx, { tenantId: u.tenantId, actorId: u.id, action: 'UPDATE_SETTINGS', entity: 'school_settings', entityId: u.tenantId, data: d });
       return { ...updated, gradeMin: Number(updated.gradeMin), gradeMax: Number(updated.gradeMax) };
     });

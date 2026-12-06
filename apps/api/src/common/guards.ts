@@ -22,38 +22,46 @@ export class JwtAuthGuard implements CanActivate {
     const token: string | undefined = req.cookies?.[env.cookieName] ?? bearer;
     if (!token) throw new UnauthorizedException('Silakan masuk terlebih dahulu');
 
-    let payload: { sub: string };
+    let payload: { sub: string; imp?: string };
     try { payload = await this.jwt.verifyAsync(token); } catch { throw new UnauthorizedException('Sesi tidak valid atau kedaluwarsa'); }
 
-    req.user = await this.loadUser(payload.sub);
+    req.user = await this.loadUser(payload.sub, payload.imp);
     return true;
   }
 
-  /** Memuat ulang pengguna dari database agar penonaktifan akun/sekolah langsung berlaku. */
-  private async loadUser(id: string): Promise<AuthUser> {
-    const hit = this.cache.get(id);
+  /** Memuat ulang pengguna dari database agar penonaktifan akun/sekolah langsung berlaku. `imp` = mode dukungan super admin. */
+  private async loadUser(id: string, imp?: string): Promise<AuthUser> {
+    const key = imp ? `${id}:${imp}` : id;
+    const hit = this.cache.get(key);
     if (hit && Date.now() - hit.at < CACHE_MS) return hit.user;
 
     const u = await this.sys.user.findUnique({ where: { id }, include: { teacher: { select: { id: true } } } });
     if (!u || !u.isActive || u.deletedAt || u.role === 'SISWA') throw new UnauthorizedException('Akun tidak aktif');
-    if (u.tenantId) {
-      const t = await this.sys.tenant.findUnique({ where: { id: u.tenantId } });
-      if (!t || !t.isActive) throw new ForbiddenException('Sekolah dinonaktifkan');
-      const sub = await this.sys.subscription.findFirst({ where: { tenantId: u.tenantId }, orderBy: { createdAt: 'desc' } });
-      if (!sub || ['SUSPENDED', 'EXPIRED', 'CANCELLED'].includes(sub.status)) {
-        throw new ForbiddenException('Langganan sekolah tidak aktif. Hubungi pengelola layanan.');
+
+    let user: AuthUser;
+    if (imp) {
+      // Mode dukungan: HANYA super admin. Bertindak sebagai ADMIN sekolah `imp` (boleh untuk sekolah yang belum/tidak aktif).
+      if (u.role !== 'PLATFORM_ADMIN') throw new UnauthorizedException('Sesi tidak valid');
+      const t = await this.sys.tenant.findUnique({ where: { id: imp } });
+      if (!t) throw new UnauthorizedException('Sekolah tidak ditemukan');
+      user = { id: u.id, tenantId: t.id, role: 'ADMIN', fullName: u.fullName, email: u.email, teacherId: null, mustChangePassword: false, support: true };
+    } else {
+      if (u.tenantId) {
+        // Satu-satunya syarat akses sekolah: akun sekolah aktif. Jatuh tempo TIDAK memblokir; hanya super admin yang menonaktifkan.
+        const t = await this.sys.tenant.findUnique({ where: { id: u.tenantId } });
+        if (!t || !t.isActive) throw new ForbiddenException('Sekolah dinonaktifkan');
       }
+      user = {
+        id: u.id, tenantId: u.tenantId, role: u.role as Role, fullName: u.fullName, email: u.email,
+        teacherId: u.teacher?.id ?? null, mustChangePassword: u.mustChangePassword,
+      };
     }
-    const user: AuthUser = {
-      id: u.id, tenantId: u.tenantId, role: u.role as Role, fullName: u.fullName, email: u.email,
-      teacherId: u.teacher?.id ?? null, mustChangePassword: u.mustChangePassword,
-    };
-    this.cache.set(id, { user, at: Date.now() });
+    this.cache.set(key, { user, at: Date.now() });
     if (this.cache.size > 5000) this.cache.clear();
     return user;
   }
 
-  invalidate(id: string) { this.cache.delete(id); }
+  invalidate(id: string) { for (const k of [...this.cache.keys()]) if (k === id || k.startsWith(id + ':')) this.cache.delete(k); }
 }
 
 @Injectable()

@@ -8,9 +8,11 @@ export const PUBLIC_PATHS = ['/', '/tampilan', '/keunggulan', '/faq', '/daftar-p
 
 export type Role = 'PLATFORM_ADMIN' | 'ADMIN' | 'KEPSEK' | 'GURU' | 'SISWA';
 export interface Me {
-  user: { id: string; fullName: string; email: string; role: Role; teacherId: string | null; mustChangePassword: boolean };
+  user: { id: string; fullName: string; email: string; role: Role; teacherId: string | null; mustChangePassword: boolean; support?: boolean };
   school: { name: string; timezone: string } | null;
   homeroom: { classId: string; className: string } | null;
+  /** Pengingat masa layanan (hanya admin/kepsek, hanya bila sudah mendekati/lewat jatuh tempo). */
+  service?: { endsAt: string; daysLeft: number; state: string; level: 'info' | 'warn' | 'danger' } | null;
 }
 interface Ctx { me: Me | null; loading: boolean; logout: () => Promise<void>; refresh: () => Promise<void> }
 
@@ -47,7 +49,10 @@ export function navFor(me: Me): { main: NavItem[]; wali: NavItem[] } {
     { href: '/wali-kelas/absensi-harian', label: 'Absensi harian', icon: 'check' },
     { href: '/wali-kelas/rekap', label: 'Rekap kelas', icon: 'users' },
   ] : [];
-  if (r === 'PLATFORM_ADMIN') return { main: [{ href: '/platform', label: 'Dasbor platform', icon: 'home' }], wali: [] };
+  if (r === 'PLATFORM_ADMIN') return { main: [
+    { href: '/platform', label: 'Ringkasan', icon: 'home' }, { href: '/platform/sekolah', label: 'Sekolah', icon: 'building' },
+    { href: '/platform/pendaftar', label: 'Pendaftar', icon: 'list' }, { href: '/platform/pengaturan', label: 'Paket & log', icon: 'gear' },
+  ], wali: [] };
   if (r === 'GURU') return { main: [
     { href: '/dashboard', label: 'Dasbor', icon: 'home' }, { href: '/jadwal', label: 'Jadwal mengajar', icon: 'cal' },
     { href: '/nilai', label: 'Penilaian', icon: 'doc' }, { href: '/laporan', label: 'Laporan', icon: 'chart' },

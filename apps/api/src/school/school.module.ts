@@ -11,6 +11,6 @@ import { TeachingService } from './teaching.service';
 @Module({
   controllers: [AcademicController, PeopleController, TeachingController, SettingsController],
   providers: [AcademicService, PeopleService, TeachingService, SettingsService],
-  exports: [SettingsService],
+  exports: [SettingsService, PeopleService, AcademicService],
 })
 export class SchoolModule {}

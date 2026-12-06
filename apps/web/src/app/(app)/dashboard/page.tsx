@@ -92,8 +92,8 @@ export default function Dashboard() {
                   const ui = STATE_UI[s.state];
                   return (
                     <li key={s.id} className="relative flex items-start gap-4">
-                      <span className="relative z-10 mt-3 w-10 h-10 rounded-full bg-white border-4 flex items-center justify-center shrink-0" style={{ borderColor: ui.dot }}><span className="w-2.5 h-2.5 rounded-full" style={{ background: ui.dot }} /></span>
-                      <Link href={`/absensi/${s.id}`} className="flex-1 min-w-0 rounded-2xl border border-line bg-white p-3.5 flex flex-wrap items-center justify-between gap-3 transition hover:border-brand hover:shadow-soft hover:-translate-y-0.5">
+                      <span className="relative z-10 mt-3 w-10 h-10 rounded-full bg-surface border-4 flex items-center justify-center shrink-0" style={{ borderColor: ui.dot }}><span className="w-2.5 h-2.5 rounded-full" style={{ background: ui.dot }} /></span>
+                      <Link href={`/absensi/${s.id}`} className="flex-1 min-w-0 rounded-2xl border border-line bg-surface p-3.5 flex flex-wrap items-center justify-between gap-3 transition hover:border-brand hover:shadow-soft hover:-translate-y-0.5">
                         <div className="min-w-0"><div className="font-bold truncate">{s.subject.name} · {s.class.name}</div><div className="text-sm text-muted">{s.start}–{s.end}{s.room ? ` · ${s.room}` : ''}</div></div>
                         <div className="flex items-center gap-2"><Badge tone={ui.tone}>{ui.label}</Badge><Icon name="chevron" size={18} /></div>
                       </Link>

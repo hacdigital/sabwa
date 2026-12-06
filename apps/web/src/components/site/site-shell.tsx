@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Icon, Logo } from '../icons';
 import { BRAND } from '@/lib/brand';
+import { ThemeToggle } from '../theme';
 
 const LINKS = [
   { href: '/', label: 'Beranda', icon: 'home' },
@@ -16,7 +17,7 @@ const LINKS = [
 export function NavBoxes({ onNavigate, stacked }: { onNavigate?: () => void; stacked?: boolean }) {
   return (
     <div className={stacked ? 'grid gap-3' : 'flex items-center gap-2.5'}>
-      <Link href="/daftar-pic" onClick={onNavigate} className="group inline-flex items-center justify-center gap-2 min-h-[46px] px-4 rounded-2xl border-2 border-brand-dark text-brand-dark font-extrabold text-[14px] bg-white/70 transition duration-200 hover:bg-brand-dark hover:text-white active:scale-[.97]">
+      <Link href="/daftar-pic" onClick={onNavigate} className="group inline-flex items-center justify-center gap-2 min-h-[46px] px-4 rounded-2xl border-2 border-brand-dark text-brand-dark font-extrabold text-[14px] bg-surface/70 transition duration-200 hover:bg-brand-dark hover:text-white active:scale-[.97]">
         <Icon name="school" size={18} />Daftar PIC Sekolah
       </Link>
       <Link href="/login" onClick={onNavigate} className="inline-flex items-center justify-center gap-2 min-h-[46px] px-4 rounded-2xl font-extrabold text-[14px] text-accent-ink shadow-amber transition duration-200 hover:-translate-y-0.5 hover:brightness-105 active:scale-[.97]" style={{ background: 'linear-gradient(135deg,#FFC15C,#F5A524)' }}>
@@ -39,7 +40,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen flex flex-col">
-      <header className={`sticky top-0 z-40 transition-all duration-300 ${scrolled ? 'bg-white/80 backdrop-blur-xl shadow-soft border-b border-white' : 'bg-transparent'}`}>
+      <header className={`sticky top-0 z-40 transition-all duration-300 ${scrolled ? 'bg-surface/80 backdrop-blur-xl shadow-soft border-b border-white' : 'bg-transparent'}`}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-[72px] flex items-center justify-between gap-4">
           <Link href="/" className="flex items-center gap-3 shrink-0" aria-label={`${BRAND.name}, ke beranda`}>
             <Logo size={42} />
@@ -54,19 +55,19 @@ export function SiteShell({ children }: { children: ReactNode }) {
               const on = l.href === '/' ? path === '/' : path.startsWith(l.href);
               return (
                 <Link key={l.href} href={l.href} aria-current={on ? 'page' : undefined}
-                  className={`relative px-4 min-h-[44px] inline-flex items-center rounded-2xl text-[15px] font-bold transition-colors ${on ? 'text-brand-dark bg-brand-tint' : 'text-muted hover:text-ink hover:bg-white/70'}`}>{l.label}</Link>
+                  className={`relative px-4 min-h-[44px] inline-flex items-center rounded-2xl text-[15px] font-bold transition-colors ${on ? 'text-brand-dark bg-brand-tint' : 'text-muted hover:text-ink hover:bg-surface/70'}`}>{l.label}</Link>
               );
             })}
           </nav>
 
-          <div className="hidden lg:block"><NavBoxes /></div>
-          <button className="lg:hidden w-11 h-11 rounded-xl bg-white/80 border border-line flex items-center justify-center" onClick={() => setOpen(true)} aria-label="Buka menu"><Icon name="menu" /></button>
+          <div className="hidden lg:flex items-center gap-2.5"><ThemeToggle /><NavBoxes /></div>
+          <div className="lg:hidden flex items-center gap-2"><ThemeToggle /><button className="w-11 h-11 rounded-xl bg-surface/80 border border-line flex items-center justify-center" onClick={() => setOpen(true)} aria-label="Buka menu"><Icon name="menu" /></button></div>
         </div>
       </header>
 
       {open && (
         <div className="fade lg:hidden fixed inset-0 z-50 bg-[rgba(6,54,59,.6)] backdrop-blur-sm" onClick={() => setOpen(false)}>
-          <div className="slidein ml-auto w-[320px] max-w-[88vw] h-full bg-white p-5 overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+          <div className="slidein ml-auto w-[320px] max-w-[88vw] h-full bg-surface p-5 overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center gap-2.5"><Logo size={36} /><span className="font-display text-xl font-extrabold">{BRAND.name}</span></div>
               <button onClick={() => setOpen(false)} aria-label="Tutup menu" className="w-10 h-10 rounded-xl hover:bg-canvas flex items-center justify-center"><Icon name="x" /></button>
@@ -86,7 +87,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
       <main className="flex-1">{children}</main>
 
       {path !== '/daftar-pic' && (
-        <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 p-3 bg-white/90 backdrop-blur-xl border-t border-line">
+        <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 p-3 bg-surface/90 backdrop-blur-xl border-t border-line">
           <Link href="/daftar-pic" className="btn-primary w-full !min-h-[50px]"><Icon name="school" size={19} />Daftar PIC Sekolah</Link>
         </div>
       )}

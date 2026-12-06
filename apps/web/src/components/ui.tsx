@@ -121,7 +121,7 @@ export function Modal({ open, title, onClose, children, wide }: { open: boolean;
   if (!open) return null;
   return (
     <div className="fade fixed inset-0 z-50 bg-[rgba(6,54,59,0.6)] backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className={`pop bg-white w-full ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'} max-h-[92vh] overflow-y-auto rounded-t-[30px] sm:rounded-[30px] p-6 shadow-lift outline-none`}>
+      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className={`pop bg-surface w-full ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'} max-h-[92vh] overflow-y-auto rounded-t-[30px] sm:rounded-[30px] p-6 shadow-lift outline-none`}>
         <div className="flex items-start justify-between gap-4 mb-5">
           <h2 className="font-display text-xl font-extrabold">{title}</h2>
           <button onClick={onClose} aria-label="Tutup" className="w-10 h-10 rounded-xl hover:bg-canvas flex items-center justify-center transition-colors"><Icon name="x" /></button>
@@ -169,7 +169,7 @@ export function SecretDialog({ open, title, rows, onClose }: { open: boolean; ti
 // ------------------------------------------------------------------ Tab & tabel
 export function Tabs({ tabs, value, onChange }: { tabs: { key: string; label: string }[]; value: string; onChange: (k: string) => void }) {
   return (
-    <div role="tablist" className="flex gap-1.5 overflow-x-auto p-1.5 mb-6 rounded-[22px] bg-white/70 border border-white shadow-soft w-fit max-w-full no-print">
+    <div role="tablist" className="flex gap-1.5 overflow-x-auto p-1.5 mb-6 rounded-[22px] bg-surface/70 border border-white shadow-soft w-fit max-w-full no-print">
       {tabs.map((t) => (
         <button key={t.key} role="tab" aria-selected={value === t.key} onClick={() => onChange(t.key)}
           className={`min-h-[42px] px-4 rounded-2xl font-bold text-sm whitespace-nowrap transition-all duration-200 ${value === t.key ? 'text-white shadow-glow' : 'text-muted hover:bg-brand-soft hover:text-ink'}`}
@@ -223,14 +223,14 @@ export function StatCard({ label, value, tone = 'green', icon, hint, spark, suff
 export function StatusPicker({ value, onChange, disabled, withLate }: { value: string | null; onChange: (s: string) => void; disabled?: boolean; withLate?: boolean }) {
   const opts = withLate ? ['HADIR', 'TERLAMBAT', 'SAKIT', 'IZIN', 'ALPA'] : ['HADIR', 'SAKIT', 'IZIN', 'ALPA'];
   return (
-    <div role="group" className="flex gap-1.5">
+    <div role="group" className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${opts.length},minmax(0,1fr))` }}>
       {opts.map((o) => {
         const on = value === o;
         const s = STATUS_STYLE[o];
         return (
           <button key={o} type="button" disabled={disabled} aria-pressed={on} onClick={() => onChange(o)}
             className={`flex-1 min-h-[44px] rounded-xl text-[13px] font-bold disabled:opacity-60 transition-all duration-150 active:scale-95 ${on ? 'shadow-soft scale-[1.03]' : 'hover:bg-canvas'}`}
-            style={on ? { background: s.bg, color: s.fg, border: `2px solid ${s.bg}` } : { background: '#fff', color: '#3E5558', border: '1.5px solid #B9CFCC' }}>
+            style={on ? { background: s.bg, color: s.fg, border: `2px solid ${s.bg}` } : { background: 'rgb(var(--surface))', color: 'rgb(var(--muted))', border: '1.5px solid var(--field-border)' }}>
             {STATUS_LABEL[o]}
           </button>
         );

@@ -1,16 +1,23 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { SystemPrismaService } from '../prisma/prisma.service';
 
-/** Siklus langganan otomatis (dijalankan worker): TRIAL habis -> EXPIRED; ACTIVE lewat masa -> PAST_DUE -> (7 hari) SUSPENDED. */
+/**
+ * Siklus langganan (dijalankan worker). SENGAJA TIDAK MENGUBAH APA PUN.
+ * Aturan produk: sistem tidak pernah menonaktifkan sekolah atau mengubah status langganan karena jatuh tempo.
+ * Hanya super admin yang bisa menonaktifkan (lihat PlatformService.deactivate). Jatuh tempo hanya ditampilkan sebagai pengingat.
+ * Di sini hanya mencatat ringkasan ke log agar terlihat di worker.
+ */
 @Injectable()
 export class SubscriptionLifecycle {
   private log = new Logger('SubscriptionLifecycle');
   constructor(private sys: SystemPrismaService) {}
 
   async run(): Promise<void> {
-    const a = await this.sys.$executeRaw`UPDATE subscriptions SET status = 'EXPIRED', updated_at = now() WHERE status = 'TRIAL' AND trial_ends_at < now()`;
-    const b = await this.sys.$executeRaw`UPDATE subscriptions SET status = 'PAST_DUE', updated_at = now() WHERE status = 'ACTIVE' AND current_period_end < now()`;
-    const c = await this.sys.$executeRaw`UPDATE subscriptions SET status = 'SUSPENDED', updated_at = now() WHERE status = 'PAST_DUE' AND current_period_end < now() - interval '7 days'`;
-    if (a + b + c > 0) this.log.warn(`Langganan diperbarui: ${a} kedaluwarsa, ${b} jatuh tempo, ${c} ditangguhkan`);
+    const rows = await this.sys.$queryRaw<{ overdue: bigint }[]>`
+      SELECT count(*) AS overdue FROM (
+        SELECT DISTINCT ON (tenant_id) tenant_id, ends_at FROM service_periods ORDER BY tenant_id, ends_at DESC
+      ) p JOIN tenants t ON t.id = p.tenant_id WHERE t.is_active AND p.ends_at < now() - interval '1 day'`;
+    const n = Number(rows[0]?.overdue ?? 0);
+    if (n > 0) this.log.warn(`${n} sekolah melewati jatuh tempo dan menunggu keputusan super admin (tidak ada yang dinonaktifkan otomatis).`);
   }
 }

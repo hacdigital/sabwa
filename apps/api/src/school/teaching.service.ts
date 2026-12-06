@@ -136,9 +136,9 @@ export class TeachingService {
       const now = new Date();
       const date = dateInTz(now, tz);
       const dow = isoWeekday(date);
-      const hol = await tx.academicCalendar.findFirst({ where: { date: toDbDate(date), isHoliday: true } });
+      const hol = await this.access.nonTeachingReason(tx, u.tenantId, date);
       const sem = await tx.semester.findFirst({ where: { isActive: true } });
-      if (!sem) return { date, holiday: hol?.name ?? null, items: [] };
+      if (!sem) return { date, holiday: hol, items: [] };
       const teacherId = u.role === 'GURU' ? (u.teacherId ?? 'none') : undefined;
       const rows = await tx.teachingSchedule.findMany({
         where: { semesterId: sem.id, isActive: true, dayOfWeek: dow, ...(teacherId ? { teacherId } : {}) },
@@ -149,7 +149,7 @@ export class TeachingService {
       const parts = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now).split(':');
       const nowMin = Number(parts[0]) * 60 + Number(parts[1]);
       return {
-        date, holiday: hol?.name ?? null,
+        date, holiday: hol,
         items: rows.map((r) => {
           const ses = bySchedule.get(r.id);
           const counts: Record<string, number> = {};

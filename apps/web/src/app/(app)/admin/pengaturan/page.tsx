@@ -19,7 +19,8 @@ export default function Pengaturan() {
   const saveSettings = async () => {
     try {
       const keys = ['notificationsEnabled', 'dailyNotifEnabled', 'lessonNotifEnabled', 'digestMode', 'sendTime', 'requireVerifiedPhone', 'maxAttempts', 'editWindowHours', 'gradeMin', 'gradeMax', 'absenceAlertPercent'];
-      await patch('/school/settings', Object.fromEntries(keys.map((k) => [k, ['sendTime'].includes(k) || typeof s[k] === 'boolean' ? s[k] : Number(s[k])])));
+      const days = (s.teachingDays ?? [1, 2, 3, 4, 5]) as number[];
+      await patch('/school/settings', { ...Object.fromEntries(keys.map((k) => [k, ['sendTime'].includes(k) || typeof s[k] === 'boolean' ? s[k] : Number(s[k])])), teachingDays: days });
       toast('Pengaturan tersimpan'); settings.reload(); onboarding.reload();
     } catch (e: any) { toast(e.message, 'error'); }
   };
@@ -61,8 +62,17 @@ export default function Pengaturan() {
             <Toggle k="lessonNotifEnabled" label="Notifikasi absensi mata pelajaran" />
             <Toggle k="digestMode" label="Gabungkan jadi satu ringkasan harian" hint="Satu pesan per siswa per hari, bukan satu per mapel." />
             <Toggle k="requireVerifiedPhone" label="Wajib nomor terverifikasi" />
-            <div className="grid sm:grid-cols-2 gap-4 mt-3"><Field label="Jam kirim (WIB)"><input type="time" className="input" value={s.sendTime ?? ''} onChange={(e) => setS({ ...s, sendTime: e.target.value })} /></Field>
+            <p className="text-sm text-muted bg-brand-soft rounded-xl p-3 mt-2">Jam kirim dan kalimat pesan saat ini diatur otomatis oleh sistem (pukul {s.sendTime ?? '17:00'} WIB). Pesan tidak dikirim pada hari libur: akhir pekan dan tanggal di kalender libur ditunda ke hari ajar berikutnya.</p>
+            <div className="grid sm:grid-cols-2 gap-4 mt-3"><Field label="Jam kirim (WIB)" hint="Diatur otomatis"><input type="time" className="input" value={s.sendTime ?? ''} disabled /></Field>
               <Field label="Maks. percobaan kirim"><input type="number" min={1} max={10} className="input" value={s.maxAttempts ?? ''} onChange={(e) => setS({ ...s, maxAttempts: e.target.value })} /></Field></div></section>
+          <section className="card"><h2 className="font-extrabold text-lg mb-1">Hari ajar sekolah</h2>
+            <p className="text-sm text-muted mb-3">Pada hari yang tidak dicentang (misalnya Sabtu dan Minggu) tidak ada absensi, tidak ada jadwal pelajaran, dan tidak ada pesan ke orang tua. Libur nasional diatur di <Link className="text-brand font-bold" href="/admin/akademik">Data akademik → Kalender</Link>.</p>
+            <div className="flex flex-wrap gap-2">{[[1, 'Senin'], [2, 'Selasa'], [3, 'Rabu'], [4, 'Kamis'], [5, 'Jumat'], [6, 'Sabtu'], [7, 'Minggu']].map(([n, l]) => {
+              const cur: number[] = s.teachingDays ?? [1, 2, 3, 4, 5]; const on = cur.includes(n as number);
+              return <button key={n} type="button" aria-pressed={on} onClick={() => setS({ ...s, teachingDays: on ? cur.filter((x) => x !== n) : [...cur, n as number] })}
+                className={`min-h-[46px] px-4 rounded-xl font-bold border-[1.5px] ${on ? 'bg-brand-dark text-white border-brand-dark' : 'bg-surface text-muted border-[var(--field-border)]'}`}>{l}</button>;
+            })}</div>
+            {(s.teachingDays ?? []).length === 0 && <p className="text-sm text-[#8E2620] mt-2">Pilih minimal satu hari ajar.</p>}</section>
           <section className="card"><h2 className="font-extrabold text-lg mb-3">Aturan akademik</h2>
             <div className="grid sm:grid-cols-2 gap-4">
               <Field label="Batas ubah absensi oleh guru (jam)" hint="0 = tidak boleh diubah"><input type="number" min={0} max={720} className="input" value={s.editWindowHours ?? ''} onChange={(e) => setS({ ...s, editWindowHours: e.target.value })} /></Field>

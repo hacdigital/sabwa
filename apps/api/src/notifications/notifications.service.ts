@@ -111,8 +111,8 @@ export class NotificationsService {
   async test(u: TenantUser, phone: string) {
     const p = normalizeIdPhone(phone);
     if (!p) throw new BadRequestException('Nomor tidak valid');
-    const name = await this.prisma.forTenant(u.tenantId, async (tx) => (await tx.tenant.findUnique({ where: { id: u.tenantId } }))!.name);
-    const result = await this.delivery.sendTest(u.tenantId, name, p).catch((e: any) => { throw new BadRequestException(`Uji kirim gagal: ${e?.message ?? e}`); });
+    const tenant = await this.prisma.forTenant(u.tenantId, async (tx) => (await tx.tenant.findUnique({ where: { id: u.tenantId } }))!);
+    const result = await this.delivery.sendTest(u.tenantId, tenant.name, p, tenant.waPhoneNumberId ?? undefined).catch((e: any) => { throw new BadRequestException(`Uji kirim gagal: ${e?.message ?? e}`); });
     await this.prisma.forTenant(u.tenantId, (tx) => this.audit.log(tx, { tenantId: u.tenantId, actorId: u.id, action: 'WA_TEST_OK', entity: 'whatsapp', data: { provider: result.provider, to: maskPhone(p) } }));
     return result;
   }

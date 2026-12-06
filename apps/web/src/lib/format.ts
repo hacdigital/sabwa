@@ -8,6 +8,12 @@ export function fmtDate(s?: string | null): string {
   return d.length === 3 ? `${d[2]}-${d[1]}-${d[0]}` : s;
 }
 
+/** Tanggal singkat zona WIB, mis. "20 Nov 2026". Dipakai untuk masa layanan (timestamp, bukan tanggal murni). */
+export function fmtDay(iso?: string | null): string {
+  if (!iso) return '-';
+  return new Date(iso).toLocaleDateString('id-ID', { timeZone: TZ, day: 'numeric', month: 'short', year: 'numeric' });
+}
+
 export function fmtDateTime(iso?: string | null): string {
   if (!iso) return '-';
   const f = new Intl.DateTimeFormat('id-ID', { timeZone: TZ, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(iso));
