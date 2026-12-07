@@ -25,7 +25,7 @@ Gunakan sandi HANYA huruf dan angka (tanpa @ : / # ? &) agar tidak merusak alama
 Buka **PowerShell** (jangan tutup sampai langkah 5 selesai):
 ```powershell
 $env:PGPASSWORD="SANDI_DARI_LANGKAH_2"
-& "C:\Program Files\PostgreSQL\16\bin\psql.exe" -h HOST -p PORT -U postgres -d railway
+& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -h HOST -p PORT -U postgres -d railway
 ```
 (ganti `16` sesuai versi Anda; HOST/PORT dari langkah 2). Prompt berubah menjadi `railway=#`. Tempel tiga baris ini (ganti dua sandi dengan buatan Anda, simpan di Notepad):
 ```sql
