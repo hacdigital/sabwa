@@ -27,7 +27,7 @@ export const env = {
     provider: (process.env.WA_PROVIDER ?? 'mock') as 'mock' | 'meta',
     token: process.env.WA_ACCESS_TOKEN ?? '',
     phoneNumberId: process.env.WA_PHONE_NUMBER_ID ?? '',
-    apiVersion: process.env.WA_API_VERSION ?? 'v21.0',
+    apiVersion: process.env.WA_API_VERSION ?? 'v27.0',
     appSecret: process.env.WA_APP_SECRET ?? '',
     verifyToken: process.env.WA_VERIFY_TOKEN ?? '',
     templateLanguage: process.env.WA_TEMPLATE_LANGUAGE ?? 'id',
