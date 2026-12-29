@@ -45,7 +45,7 @@ Catatan nomor: nomor yang dipakai di Cloud API tidak boleh sedang aktif di aplik
 
 ## 6. Menguji sebelum produksi
 1. `WA_PROVIDER=mock` untuk pengembangan lokal (tidak mengirim apa pun; log saja).
-2. Produksi: `WA_PROVIDER=meta`, isi token & template, webhook `https://DOMAIN/api/webhooks/whatsapp` (token verifikasi = `WA_VERIFY_TOKEN`, tanda tangan = `WA_APP_SECRET`).
+2. Produksi: `WA_PROVIDER=meta`, isi token & template. Webhook callback URL untuk API Railway adalah `https://sabwa-api-production.up.railway.app/webhooks/whatsapp` (tanpa `/api`; controller NestJS memakai route `webhooks/whatsapp` dan API tidak memasang global prefix). `WA_VERIFY_TOKEN` harus sama dengan Verify Token di Meta. `WA_APP_SECRET` (Meta App Dashboard → App Settings → Basic → App Secret) wajib diisi pada service `SABWA-API` untuk memvalidasi header `X-Hub-Signature-256` pada POST webhook. Jangan taruh token atau App Secret di GitHub, Vercel, atau chat.
 3. Gunakan **Uji kirim** pada tab WhatsApp sekolah ke ponsel Anda sendiri sebelum menyalakan untuk orang tua.
 4. `WA_PROVIDER=mock` ditolak start di produksi.
 
