@@ -116,6 +116,6 @@ body {
 .dark .bg-\[\#DCE6FB\] { background-color: rgba(47,95,208,.22); }
 
 /* Responsif: cegah luapan horizontal di ponsel/tablet */
-html, body { max-width: 100%; overflow-x: clip; }
+html, body { max-width: 100%; overflow-x: clip; overscroll-behavior-y: none; }
 img, svg, video, canvas { max-width: 100%; }
 @media (max-width: 380px) { .btn, .btn-primary, .btn-ghost { padding-left: .9rem; padding-right: .9rem; } }

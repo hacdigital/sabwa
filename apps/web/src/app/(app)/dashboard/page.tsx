@@ -136,7 +136,6 @@ export default function Dashboard() {
   const trend: { date: string; percent: number | null }[] = d.trend ?? [];
   const sent = (d.notificationsToday.SENT ?? 0) + (d.notificationsToday.DELIVERED ?? 0);
   const isAdmin = d.role === 'ADMIN';
-  const spark = trend.map((t) => t.percent).filter((v): v is number => v !== null);
   const teacherC = d.teachersToday.counts;
 
   return (
@@ -146,11 +145,11 @@ export default function Dashboard() {
         chips={[{ label: 'Hadir', value: st.counts.HADIR ?? 0, color: '#7BE0D6' }, { label: 'Sakit', value: st.counts.SAKIT ?? 0, color: '#8FB0FF' }, { label: 'Izin', value: st.counts.IZIN ?? 0, color: '#F5A524' }, { label: 'Alpa', value: st.counts.ALPA ?? 0, color: '#FF8B83' }]}
         actions={isAdmin ? [{ href: '/admin/absensi-guru', label: 'Absensi guru', icon: 'check', primary: true }, { href: '/laporan', label: 'Laporan', icon: 'chart' }] : [{ href: '/laporan', label: 'Buka laporan', icon: 'chart', primary: true }, { href: '/admin/notifikasi', label: 'Notifikasi', icon: 'chat' }]} />
 
-      <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-5">
-        <div className="rise" style={{ ...v(1) }}><StatCard label="Kehadiran siswa hari ini" value={hadirPct} suffix="%" tone="green" icon="trend" spark={spark.length > 1 ? spark : undefined} hint={recorded ? `${recorded} siswa tercatat` : 'Belum ada data'} /></div>
-        <div className="rise" style={{ ...v(2) }}><StatCard label="Siswa aktif" value={d.counts.students} tone="blue" icon="users" hint={`${d.counts.classes} kelas`} /></div>
-        <div className="rise" style={{ ...v(3) }}><StatCard label="Guru aktif" value={d.counts.teachers} tone="amber" icon="school" hint={`${d.counts.subjects} mata pelajaran`} /></div>
-        <div className="rise" style={{ ...v(4) }}><StatCard label="Pesan WhatsApp terkirim hari ini" value={sent} tone={(d.notificationsToday.FAILED ?? 0) > 0 ? 'red' : 'green'} icon="send" hint={(d.notificationsToday.FAILED ?? 0) > 0 ? `${d.notificationsToday.FAILED} gagal, perlu dicek` : 'Tidak ada yang gagal'} /></div>
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-5">
+        <div className="rise min-w-0" style={{ ...v(1) }}><StatCard label="Kehadiran siswa hari ini" value={hadirPct} suffix="%" tone="green" icon="trend" hint={recorded ? `${recorded} siswa tercatat` : 'Belum ada data'} /></div>
+        <div className="rise min-w-0" style={{ ...v(2) }}><StatCard label="Siswa aktif" value={d.counts.students} tone="blue" icon="users" hint={`${d.counts.classes} kelas`} /></div>
+        <div className="rise min-w-0" style={{ ...v(3) }}><StatCard label="Guru aktif" value={d.counts.teachers} tone="amber" icon="school" hint={`${d.counts.subjects} mata pelajaran`} /></div>
+        <div className="rise min-w-0" style={{ ...v(4) }}><StatCard label="Pesan WhatsApp terkirim hari ini" value={sent} tone={(d.notificationsToday.FAILED ?? 0) > 0 ? 'red' : 'green'} icon="send" hint={(d.notificationsToday.FAILED ?? 0) > 0 ? `${d.notificationsToday.FAILED} gagal, perlu dicek` : 'Tidak ada yang gagal'} /></div>
       </div>
 
       <div className="grid xl:grid-cols-3 gap-6">
@@ -163,26 +162,28 @@ export default function Dashboard() {
         </Panel>
       </div>
 
-      <div className="grid lg:grid-cols-2 xl:grid-cols-3 gap-6">
+      <div className="grid lg:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-6">
         <Panel title="Kehadiran guru" subtitle={`${d.teachersToday.recorded} tercatat, ${d.teachersToday.notRecorded} belum dicatat`} icon="school">
           <BarChart height={140} data={[{ label: 'Hadir', value: teacherC.HADIR ?? 0, color: STATUS_STYLE.HADIR.bg }, { label: 'Sakit', value: teacherC.SAKIT ?? 0, color: STATUS_STYLE.SAKIT.bg }, { label: 'Izin', value: teacherC.IZIN ?? 0, color: STATUS_STYLE.IZIN.bg }, { label: 'Alpa', value: teacherC.ALPA ?? 0, color: STATUS_STYLE.ALPA.bg }, { label: 'Dinas', value: teacherC.DINAS ?? 0, color: STATUS_STYLE.DINAS.bg }]} />
         </Panel>
 
         <Panel title="Jam pelajaran hari ini" subtitle={`${d.lessonsToday.recorded} dari ${d.lessonsToday.scheduled} sudah diabsen`} icon="clock">
-          <div className="flex items-center gap-5">
-            <Ring percent={pctOf(d.lessonsToday.recorded, d.lessonsToday.scheduled)} size={110} stroke={12} color="#0E7C7B" track="#E3ECEA">
-              <span className="font-display text-2xl font-extrabold"><CountUp value={pctOf(d.lessonsToday.recorded, d.lessonsToday.scheduled)} suffix="%" /></span>
-            </Ring>
-            <div className="min-w-0 flex-1">
-              {d.lessonsToday.unfinishedCount === 0 ? <p className="text-sm text-muted">Tidak ada jam yang terlewat.</p> : (
+          <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5 min-w-0">
+            <div className="self-center sm:self-auto shrink-0">
+              <Ring percent={pctOf(d.lessonsToday.recorded, d.lessonsToday.scheduled)} size={110} stroke={12} color="#0E7C7B" track="#E3ECEA">
+                <span className="font-display text-2xl font-extrabold"><CountUp value={pctOf(d.lessonsToday.recorded, d.lessonsToday.scheduled)} suffix="%" /></span>
+              </Ring>
+            </div>
+            <div className="w-full min-w-0 flex-1">
+              {d.lessonsToday.unfinishedCount === 0 ? <p className="text-sm text-muted text-center sm:text-left">Tidak ada jam yang terlewat.</p> : (
                 <><Badge tone="red">{d.lessonsToday.unfinishedCount} jam terlewat</Badge>
-                  <ul className="text-sm mt-2 space-y-1 max-h-28 overflow-y-auto">{d.lessonsToday.unfinished.map((u: any, i: number) => <li key={i} className="truncate"><span className="font-semibold">{u.teacher}</span> <span className="text-muted">{u.subject}, {u.className}</span></li>)}</ul></>
+                  <ul className="text-sm mt-2 space-y-1.5 max-h-36 sm:max-h-28 overflow-y-auto pr-1">{d.lessonsToday.unfinished.map((u: any, i: number) => <li key={i} className="truncate"><span className="font-semibold">{u.teacher}</span> <span className="text-muted">{u.subject}, {u.className}</span></li>)}</ul></>
               )}
             </div>
           </div>
         </Panel>
 
-        <Panel title="Pesan WhatsApp hari ini" subtitle="Status pengiriman ke orang tua" icon="chat" action={<Link href="/admin/notifikasi" className="text-sm font-bold text-brand hover:underline">Kelola</Link>}>
+        <Panel title="Pesan WhatsApp hari ini" subtitle="Status pengiriman ke orang tua" icon="chat" action={<Link href="/admin/notifikasi" className="text-sm font-bold text-brand hover:underline whitespace-nowrap">Kelola</Link>}>
           {sum(d.notificationsToday) === 0 ? <p className="text-muted text-sm">Belum ada pesan. Pesan dibuat otomatis saat ada siswa alpa.</p> : (
             <div className="space-y-3">{Object.entries(d.notificationsToday).map(([k, v]) => <Meter key={k} percent={pctOf(v as number, sum(d.notificationsToday))} color={NOTIF_COLOR[k] ?? '#0E7C7B'} label={NOTIF_STATUS[k] ?? k} value={v as number} />)}</div>
           )}

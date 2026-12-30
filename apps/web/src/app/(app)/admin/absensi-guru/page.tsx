@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { post, useApi } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { Badge, ErrorBox, Field, LoadingBlock, PageHeader, StatusPicker, useToast } from '@/components/ui';
+import { Badge, ErrorBox, Field, LoadingBlock, PageHeader, StatusChip, StatusPicker, useToast } from '@/components/ui';
 import { todayStr } from '@/lib/format';
 
 export default function AbsensiGuru() {
@@ -35,7 +35,7 @@ export default function AbsensiGuru() {
           {isAdmin && !data.holiday && <button className="w-full min-h-[52px] rounded-2xl border-2 border-dashed border-brand bg-brand-soft text-brand-dark font-extrabold mb-4" onClick={() => { const m: any = {}; data.teachers.forEach((t: any) => (m[t.id] = 'HADIR')); setMarks(m); }}>✓ Hadirkan semua guru</button>}
           <ul className="grid gap-3 md:grid-cols-2 pb-36">{data.teachers.map((t: any) => (
             <li key={t.id} className="bg-surface border border-line rounded-[18px] p-3.5 space-y-2.5"><div className="font-bold">{t.name} <span className="text-xs text-muted font-normal">{t.nip ?? ''}</span></div>
-              {isAdmin ? <StatusPicker withLate value={marks[t.id] ?? null} onChange={(v) => setMarks((m) => ({ ...m, [t.id]: v }))} disabled={!!data.holiday} /> : <Badge>{t.status ?? 'Belum dicatat'}</Badge>}
+              {isAdmin ? <StatusPicker withLate value={marks[t.id] ?? null} onChange={(v) => setMarks((m) => ({ ...m, [t.id]: v }))} disabled={!!data.holiday} /> : <StatusChip status={t.status} emptyLabel="Belum dicatat" />}
               {isAdmin && <div className="flex"><button className={`min-h-[40px] px-4 rounded-xl text-[13px] font-bold border-[1.5px] ${marks[t.id] === 'DINAS' ? 'bg-[#6B4BC2] text-white border-[#6B4BC2]' : 'bg-surface text-muted border-[var(--field-border)]'}`} onClick={() => setMarks((m) => ({ ...m, [t.id]: 'DINAS' }))} disabled={!!data.holiday}>Dinas luar</button></div>}
             </li>))}</ul>
           {isAdmin && (
