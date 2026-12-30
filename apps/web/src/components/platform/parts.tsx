@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from 'react';
 import { post, ApiError } from '@/lib/api';
 import { fmtDay } from '@/lib/format';
-import { Badge, Confirm, Field, Modal, useToast } from '@/components/ui';
+import { Badge, Confirm, Drawer, ErrorBox, Field, useToast } from '@/components/ui';
 import { Meter } from '@/components/charts';
 import { Icon } from '@/components/icons';
 
@@ -73,49 +73,149 @@ export function ServiceMeter({ row }: { row: Pick<SchoolRow, 'state' | 'serviceS
   );
 }
 
-/** Tombol tindakan masa layanan. Hanya di sinilah sekolah diaktifkan, diperpanjang, atau dinonaktifkan. */
-export function SchoolActions({ row, onChanged, big }: { row: Pick<SchoolRow, 'id' | 'name' | 'state'>; onChanged: () => void; big?: boolean }) {
+/** Hitung estimasi tanggal berakhir 6 bulan kalender ke depan (selaras dengan backend addMonths). */
+function addMonthsPreview(base: Date, months: number): Date {
+  const o = new Date(base.getTime());
+  const day = o.getUTCDate();
+  o.setUTCDate(1);
+  o.setUTCMonth(o.getUTCMonth() + months);
+  o.setUTCDate(Math.min(day, new Date(Date.UTC(o.getUTCFullYear(), o.getUTCMonth() + 1, 0)).getUTCDate()));
+  return o;
+}
+
+/** Tombol tindakan masa layanan. Aktivasi/perpanjangan memakai Drawer samping kanan; nonaktif tetap Confirm modal tengah. */
+export function SchoolActions({ row, onChanged, big }: { row: Pick<SchoolRow, 'id' | 'name' | 'state'> & { serviceEnd?: string | null; waStatus?: SchoolRow['waStatus'] }; onChanged: () => void; big?: boolean }) {
   const toast = useToast();
   const [bill, setBill] = useState<null | 'activate' | 'renew'>(null);
   const [off, setOff] = useState(false);
   const [f, setF] = useState<{ amount: string; note: string }>({ amount: '', note: '' });
+  const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const sz = big ? '' : '!min-h-[40px] !px-3 !text-sm';
 
-  const run = async (fn: () => Promise<unknown>, ok: string) => {
-    setBusy(true);
-    try { await fn(); toast(ok); setBill(null); setOff(false); setF({ amount: '', note: '' }); onChanged(); }
-    catch (e) { toast(e instanceof ApiError ? e.message : 'Gagal menyimpan', 'error'); }
-    finally { setBusy(false); }
+  const openBill = (kind: 'activate' | 'renew') => {
+    setF({ amount: '', note: '' });
+    setErr(null);
+    setBill(kind);
   };
-  const body = () => ({ amountIdr: f.amount ? Number(f.amount) : undefined, note: f.note || undefined });
+  const closeBill = () => {
+    if (busy) return;
+    setBill(null);
+    setF({ amount: '', note: '' });
+    setErr(null);
+  };
+
+  const run = async (fn: () => Promise<unknown>, ok: string, inline = false) => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await fn();
+      toast(ok);
+      setBill(null);
+      setOff(false);
+      setF({ amount: '', note: '' });
+      setErr(null);
+      onChanged();
+    } catch (e) {
+      const msg = e instanceof ApiError ? e.message : 'Gagal menyimpan. Coba lagi.';
+      if (inline) setErr(msg);
+      else toast(msg, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const body = () => ({ amountIdr: f.amount ? Number(f.amount) : undefined, note: f.note.trim() || undefined });
 
   const s = row.state;
   const needsDecision = s === 'PERLU_KONFIRMASI' || s === 'JATUH_TEMPO';
+  const now = new Date();
+  const curEnd = row.serviceEnd ? new Date(row.serviceEnd) : null;
+  const estStart = bill === 'renew' && curEnd && curEnd.getTime() > now.getTime() ? curEnd : now;
+  const estEnd = bill ? addMonthsPreview(estStart, 6) : null;
+
   return (
     <>
       <div className="flex flex-wrap gap-2">
         {(s === 'MENUNGGU_AKTIVASI' || s === 'NONAKTIF') && (
-          <button className={`btn-primary ${sz}`} onClick={() => setBill('activate')}><Icon name="zap" size={17} />{s === 'NONAKTIF' ? 'Aktifkan kembali' : 'Aktifkan sekolah'}</button>
+          <button type="button" className={`btn-primary ${sz}`} onClick={() => openBill('activate')}><Icon name="zap" size={17} />{s === 'NONAKTIF' ? 'Aktifkan kembali' : 'Aktifkan sekolah'}</button>
         )}
         {s !== 'MENUNGGU_AKTIVASI' && s !== 'NONAKTIF' && (<>
-          <button className={`${needsDecision ? 'btn-primary' : 'btn-ghost'} ${sz}`} onClick={() => setBill('renew')}><Icon name="check" size={17} />Sudah aktivasi</button>
-          <button className={`btn-danger ${sz}`} onClick={() => setOff(true)}><Icon name="x" size={17} />Nonaktifkan sekarang</button>
+          <button type="button" className={`${needsDecision ? 'btn-primary' : 'btn-ghost'} ${sz}`} onClick={() => openBill('renew')}><Icon name="check" size={17} />Sudah aktivasi</button>
+          <button type="button" className={`btn-danger ${sz}`} onClick={() => setOff(true)}><Icon name="x" size={17} />Nonaktifkan sekarang</button>
         </>)}
       </div>
 
-      <Modal open={bill !== null} title={bill === 'activate' ? `Aktifkan ${row.name}` : `Perpanjang ${row.name}`} onClose={() => setBill(null)}>
-        <div className="space-y-4">
-          <div className="rounded-2xl bg-brand-soft p-3 text-sm text-brand-dark flex gap-2.5"><Icon name="clock" size={18} />
-            {bill === 'activate'
-              ? 'Hitungan 6 bulan dimulai sekarang, saat Anda menekan tombol ini. Seluruh akun sekolah langsung bisa masuk.'
-              : 'Masa layanan bertambah 6 bulan. Bila belum jatuh tempo, dihitung dari tanggal berakhir saat ini (sisa hari tidak hilang); bila sudah lewat, dihitung dari sekarang.'}
+      <Drawer
+        open={bill !== null}
+        busy={busy}
+        title={bill === 'activate' ? `Aktifkan ${row.name}` : `Perpanjang ${row.name}`}
+        subtitle={bill === 'activate' ? 'Aktivasi layanan 6 bulan kalender' : 'Perpanjangan masa layanan 6 bulan kalender'}
+        onClose={closeBill}
+        footer={
+          <div className="flex items-center justify-end gap-2.5">
+            <button type="button" className="btn-ghost" disabled={busy} onClick={closeBill}>Batal</button>
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={busy}
+              onClick={() => run(
+                () => post(`/platform/tenants/${row.id}/${bill === 'activate' ? 'activate' : 'renew'}`, body()),
+                bill === 'activate' ? 'Sekolah diaktifkan, 6 bulan dihitung dari sekarang' : 'Diperpanjang 6 bulan',
+                true,
+              )}
+            >
+              {busy ? 'Menyimpan…' : bill === 'activate' ? 'Aktifkan sekarang' : 'Perpanjang 6 bulan'}
+            </button>
           </div>
-          <Field label="Nominal dibayar (Rp)" hint="Opsional. Dipakai untuk grafik pendapatan."><input type="number" min={0} inputMode="numeric" className="input" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></Field>
-          <Field label="Catatan" hint="Opsional, misalnya nomor transfer."><input className="input" maxLength={300} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
-          <div className="text-right"><button className="btn-primary" disabled={busy} onClick={() => run(() => post(`/platform/tenants/${row.id}/${bill === 'activate' ? 'activate' : 'renew'}`, body()), bill === 'activate' ? 'Sekolah diaktifkan, 6 bulan dihitung dari sekarang' : 'Diperpanjang 6 bulan')}>{busy ? 'Menyimpan…' : bill === 'activate' ? 'Aktifkan sekarang' : 'Perpanjang 6 bulan'}</button></div>
+        }
+      >
+        <div className="space-y-5">
+          {err && <ErrorBox message={err} />}
+
+          <div className="rounded-2xl bg-canvas border border-line p-4 space-y-2.5 text-sm">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="font-bold truncate">{row.name}</span>
+              <StateBadge state={s} />
+            </div>
+            {estEnd && (
+              <div className="grid grid-cols-2 gap-3 pt-2 border-t border-line">
+                <div>
+                  <div className="text-xs text-muted font-semibold">Berakhir saat ini</div>
+                  <div className="font-bold">{curEnd ? fmtDay(curEnd.toISOString()) : 'Belum aktif'}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-muted font-semibold">Estimasi berakhir baru</div>
+                  <div className="font-bold text-brand-dark">{fmtDay(estEnd.toISOString())}</div>
+                </div>
+              </div>
+            )}
+            {row.waStatus && (
+              <div className="pt-2 border-t border-line flex items-center justify-between gap-2">
+                <span className="text-xs text-muted font-semibold">Status WhatsApp</span>
+                <span className="text-xs font-bold">
+                  {row.waStatus === 'CONNECTED' ? 'Tersambung' : row.waStatus === 'PENDING' ? 'Menunggu sambungan Meta' : 'Belum tersambung'}
+                </span>
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-2xl bg-brand-soft p-3.5 text-sm text-brand-dark flex gap-2.5 leading-relaxed">
+            <Icon name="clock" size={18} className="shrink-0 mt-0.5" />
+            <span>
+              {bill === 'activate'
+                ? 'Hitungan 6 bulan dimulai sekarang saat tombol ditekan. Seluruh akun sekolah langsung bisa masuk.'
+                : 'Masa layanan bertambah 6 bulan. Bila belum jatuh tempo, dihitung dari tanggal berakhir saat ini (sisa hari tidak hilang); bila sudah lewat, dihitung dari sekarang.'}
+            </span>
+          </div>
+
+          <Field label="Nominal dibayar (Rp)" hint="Opsional. Dipakai untuk grafik pendapatan.">
+            <input type="number" min={0} inputMode="numeric" className="input" disabled={busy} value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} placeholder="Contoh: 2500000" />
+          </Field>
+          <Field label="Catatan" hint="Opsional, misalnya nomor referensi transfer.">
+            <input className="input" maxLength={300} disabled={busy} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="Contoh: Transfer BCA #12345" />
+          </Field>
         </div>
-      </Modal>
+      </Drawer>
 
       <Confirm open={off} danger title={`Nonaktifkan ${row.name}?`} confirmLabel="Ya, nonaktifkan"
         text="Berlaku seketika, meskipun masa layanan belum habis. Sekolah dan SEMUA penggunanya (admin, kepala sekolah, guru) langsung tidak bisa masuk, dan pesan WhatsApp ke orang tua dihentikan. Data tidak dihapus dan bisa diaktifkan kembali kapan saja."

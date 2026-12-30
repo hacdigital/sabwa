@@ -32,9 +32,9 @@ export default function PengaturanPage() {
       <PageHeader title="Paket & log" subtitle="Batas kapasitas per paket dan jejak tindakan super admin." />
       <Tabs value={tab} onChange={setTab} tabs={[{ key: 'paket', label: 'Paket' }, { key: 'log', label: 'Log aktivitas' }]} />
 
-      {tab === 'paket' && (plans.loading && !plans.data ? <LoadingBlock /> : plans.error ? <ErrorBox message={plans.error} onRetry={plans.reload} /> : (
+      {tab === 'paket' && (plans.error ? <ErrorBox message={plans.error} onRetry={plans.reload} /> : !plans.data ? <LoadingBlock /> : (
         <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-5">
-          {plans.data!.map((p) => (
+          {plans.data.map((p) => (
             <Panel key={p.id} title={p.name} subtitle={p.code} icon="layers" action={<button className="btn-ghost !min-h-[38px] !px-3 !text-sm" onClick={() => setEd({ ...p })}><Icon name="pencil" size={16} />Ubah</button>}>
               <dl className="grid grid-cols-2 gap-3 text-sm">
                 {[['Harga acuan', rp(p.priceIdr)], ['Maks. siswa', p.maxStudents], ['Maks. pengguna', p.maxUsers], ['Kuota WA/bulan', p.waQuotaMonthly]].map(([k, v]) => <div key={k as string} className="rounded-2xl bg-canvas p-3"><dt className="text-xs text-muted font-semibold">{k}</dt><dd className="font-display text-lg font-extrabold">{v}</dd></div>)}
@@ -44,11 +44,11 @@ export default function PengaturanPage() {
         </div>
       ))}
 
-      {tab === 'log' && (logs.loading && !logs.data ? <LoadingBlock /> : logs.error ? <ErrorBox message={logs.error} onRetry={logs.reload} /> : (
+      {tab === 'log' && (logs.error ? <ErrorBox message={logs.error} onRetry={logs.reload} /> : !logs.data ? <LoadingBlock /> : (
         <Panel title="Aktivitas terbaru" subtitle="200 catatan terakhir" icon="list">
           <ul className="divide-y divide-line">
-            {logs.data!.length === 0 && <li className="py-8 text-center text-muted">Belum ada catatan.</li>}
-            {logs.data!.map((l) => (
+            {logs.data.length === 0 && <li className="py-8 text-center text-muted">Belum ada catatan.</li>}
+            {logs.data.map((l) => (
               <li key={l.id} className="py-3 flex flex-wrap items-center justify-between gap-2">
                 <div><div className="font-bold">{ACTION[l.action] ?? l.action}</div><div className="text-xs text-muted">{l.entity}{l.entityId ? ` · ${String(l.entityId).slice(0, 8)}` : ''}</div></div>
                 <div className="text-sm text-muted">{fmtDateTime(l.createdAt)}</div>

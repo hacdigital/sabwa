@@ -1,5 +1,6 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from './icons';
 import { CountUp, Sparkline } from './charts';
 import { STATUS_LABEL, STATUS_STYLE } from '@/lib/format';
@@ -106,36 +107,130 @@ export function Select({ value, onChange, children, label, className = '' }: { v
   return <select aria-label={label} className={`input ${className}`} value={value} onChange={(e) => onChange(e.target.value)}>{children}</select>;
 }
 
-// ------------------------------------------------------------------ Modal & konfirmasi
-export function Modal({ open, title, onClose, children, wide }: { open: boolean; title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
-  const ref = useRef<HTMLDivElement>(null);
+// ------------------------------------------------------------------ Modal, Drawer & konfirmasi
+let openModalCount = 0;
+let prevHtmlOverflow = '';
+
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(',');
+
+function useOverlayBehavior(open: boolean, mounted: boolean, ref: React.RefObject<HTMLDivElement | null>, onCloseRef: React.MutableRefObject<() => void>, busyRef: React.MutableRefObject<boolean>) {
   useEffect(() => {
-    if (!open) return;
+    if (!open || !mounted) return;
     const prev = document.activeElement as HTMLElement | null;
-    ref.current?.focus();
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    ref.current?.focus({ preventScroll: true });
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (!busyRef.current) onCloseRef.current();
+        return;
+      }
+      if (e.key === 'Tab' && ref.current) {
+        const items = Array.from(ref.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+          (el) => el.offsetParent !== null || el === document.activeElement,
+        );
+        if (items.length === 0) {
+          e.preventDefault();
+          ref.current.focus({ preventScroll: true });
+          return;
+        }
+        const first = items[0];
+        const last = items[items.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+        if (e.shiftKey) {
+          if (!active || active === first || active === ref.current || !ref.current.contains(active)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (!active || active === last || !ref.current.contains(active)) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+
     document.addEventListener('keydown', onKey);
-    document.body.style.overflow = 'hidden';
-    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; prev?.focus(); };
-  }, [open, onClose]);
-  if (!open) return null;
-  return (
-    <div className="fade fixed inset-0 z-50 bg-[rgba(6,54,59,0.6)] backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    if (openModalCount === 0) {
+      prevHtmlOverflow = document.documentElement.style.overflow;
+      document.documentElement.style.overflow = 'hidden';
+    }
+    openModalCount += 1;
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      openModalCount = Math.max(0, openModalCount - 1);
+      if (openModalCount === 0) document.documentElement.style.overflow = prevHtmlOverflow;
+      if (prev?.isConnected) prev.focus({ preventScroll: true });
+    };
+  }, [open, mounted, ref, onCloseRef, busyRef]);
+}
+
+export function Modal({ open, title, onClose, children, wide, busy = false }: { open: boolean; title: string; onClose: () => void; children: ReactNode; wide?: boolean; busy?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  const busyRef = useRef(busy);
+  onCloseRef.current = onClose;
+  busyRef.current = busy;
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => { setMounted(true); }, []);
+  useOverlayBehavior(open, mounted, ref, onCloseRef, busyRef);
+
+  if (!open || !mounted) return null;
+  return createPortal(
+    <div className="fade fixed inset-0 z-50 bg-[rgba(6,54,59,0.52)] flex items-end sm:items-center justify-center p-0 sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget && !busyRef.current) onCloseRef.current(); }}>
       <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className={`pop bg-surface w-full ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'} max-h-[92vh] overflow-y-auto rounded-t-[30px] sm:rounded-[30px] p-6 shadow-lift outline-none`}>
         <div className="flex items-start justify-between gap-4 mb-5">
           <h2 className="font-display text-xl font-extrabold">{title}</h2>
-          <button onClick={onClose} aria-label="Tutup" className="w-10 h-10 rounded-xl hover:bg-canvas flex items-center justify-center transition-colors"><Icon name="x" /></button>
+          <button type="button" disabled={busy} onClick={() => onCloseRef.current()} aria-label="Tutup" className="w-10 h-10 rounded-xl hover:bg-canvas flex items-center justify-center transition-colors disabled:opacity-40"><Icon name="x" /></button>
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
+  );
+}
+
+/** Panel samping kanan (slide-over drawer) untuk alur form/detail yang butuh konteks daftar tetap terlihat. */
+export function Drawer({ open, title, subtitle, onClose, children, footer, busy = false }: { open: boolean; title: string; subtitle?: string; onClose: () => void; children: ReactNode; footer?: ReactNode; busy?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  const busyRef = useRef(busy);
+  onCloseRef.current = onClose;
+  busyRef.current = busy;
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => { setMounted(true); }, []);
+  useOverlayBehavior(open, mounted, ref, onCloseRef, busyRef);
+
+  if (!open || !mounted) return null;
+  return createPortal(
+    <div className="fade fixed inset-0 z-50 bg-[rgba(6,54,59,0.4)] flex justify-end" onMouseDown={(e) => { if (e.target === e.currentTarget && !busyRef.current) onCloseRef.current(); }}>
+      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className="drawer-in bg-surface w-full sm:max-w-[460px] h-screen h-[100dvh] flex flex-col border-l border-line shadow-lift outline-none">
+        <div className="shrink-0 flex items-start justify-between gap-4 px-6 py-5 border-b border-line">
+          <div className="min-w-0">
+            <h2 className="font-display text-xl font-extrabold leading-tight break-words">{title}</h2>
+            {subtitle && <p className="text-sm text-muted mt-1">{subtitle}</p>}
+          </div>
+          <button type="button" disabled={busy} onClick={() => onCloseRef.current()} aria-label="Tutup panel" className="w-10 h-10 rounded-xl hover:bg-canvas flex items-center justify-center shrink-0 transition-colors disabled:opacity-40"><Icon name="x" /></button>
+        </div>
+        <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
+        {footer && <div className="shrink-0 px-6 py-4 border-t border-line bg-surface">{footer}</div>}
+      </div>
+    </div>,
+    document.body,
   );
 }
 
 export function Confirm({ open, title, text, confirmLabel = 'Ya, lanjutkan', danger, onConfirm, onClose }: { open: boolean; title: string; text: string; confirmLabel?: string; danger?: boolean; onConfirm: () => void | Promise<void>; onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   return (
-    <Modal open={open} title={title} onClose={onClose}>
+    <Modal open={open} title={title} onClose={onClose} busy={busy}>
       <div className="flex gap-3 items-start">
         <span className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${danger ? 'bg-[#F9DCDA] text-[#8E2620]' : 'bg-brand-tint text-brand-dark'}`}><Icon name={danger ? 'alert' : 'shield'} /></span>
         <p className="text-muted leading-relaxed pt-1">{text}</p>
