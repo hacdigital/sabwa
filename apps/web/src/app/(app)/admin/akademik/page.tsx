@@ -1,7 +1,8 @@
 'use client';
+import { SortableTable } from '@/components/sortable-table';
 import { useState } from 'react';
 import { del, post, useApi } from '@/lib/api';
-import { Badge, Confirm, ErrorBox, Field, LoadingBlock, Modal, PageHeader, Tabs, TableWrap, useToast } from '@/components/ui';
+import { Badge, Confirm, ErrorBox, Field, LoadingBlock, Modal, PageHeader, Tabs, useToast } from '@/components/ui';
 import { fmtDate } from '@/lib/format';
 
 type Kind = 'year' | 'semester' | 'class' | 'subject' | 'calendar' | 'range';
@@ -73,16 +74,24 @@ export default function Akademik() {
       {tab === 'kelas' && (
         <section className="card">
           <div className="flex justify-between items-center mb-3"><h2 className="font-extrabold text-lg">Kelas</h2><button className="btn-primary !min-h-[44px]" onClick={() => open('class', { gradeLevel: 7 })}>Tambah kelas</button></div>
-          <TableWrap><thead><tr><th className="th">Nama</th><th className="th">Tingkat</th><th className="th"></th></tr></thead>
-            <tbody>{classes.data?.map((c) => <tr key={c.id}><td className="td font-semibold">{c.name}</td><td className="td">{c.gradeLevel}</td><td className="td text-right"><button className="text-[#8E2620] font-bold" onClick={() => act(`Hapus kelas ${c.name}? Hanya bisa bila belum ada siswa, jadwal, atau absensi.`, () => del(`/academic/classes/${c.id}`))}>Hapus</button></td></tr>)}</tbody></TableWrap>
+          <SortableTable rows={classes.data ?? []} actions columns={[
+            { key: 'name', label: 'Nama' },
+            { key: 'gradeLevel', label: 'Tingkat' }
+          ]}>
+            {(c) => <tr key={c.id}><td className="td font-semibold">{c.name}</td><td className="td">{c.gradeLevel}</td><td className="td text-right"><button className="text-[#8E2620] font-bold" onClick={() => act(`Hapus kelas ${c.name}? Hanya bisa bila belum ada siswa, jadwal, atau absensi.`, () => del(`/academic/classes/${c.id}`))}>Hapus</button></td></tr>}
+          </SortableTable>
         </section>
       )}
 
       {tab === 'mapel' && (
         <section className="card">
           <div className="flex justify-between items-center mb-3"><h2 className="font-extrabold text-lg">Mata pelajaran</h2><button className="btn-primary !min-h-[44px]" onClick={() => open('subject')}>Tambah mapel</button></div>
-          <TableWrap><thead><tr><th className="th">Kode</th><th className="th">Nama</th><th className="th"></th></tr></thead>
-            <tbody>{subjects.data?.map((s) => <tr key={s.id}><td className="td">{s.code}</td><td className="td font-semibold">{s.name}</td><td className="td text-right"><button className="text-[#8E2620] font-bold" onClick={() => act(`Hapus mapel ${s.name}?`, () => del(`/academic/subjects/${s.id}`))}>Hapus</button></td></tr>)}</tbody></TableWrap>
+          <SortableTable rows={subjects.data ?? []} actions columns={[
+            { key: 'code', label: 'Kode' },
+            { key: 'name', label: 'Nama' }
+          ]}>
+            {(s) => <tr key={s.id}><td className="td">{s.code}</td><td className="td font-semibold">{s.name}</td><td className="td text-right"><button className="text-[#8E2620] font-bold" onClick={() => act(`Hapus mapel ${s.name}?`, () => del(`/academic/subjects/${s.id}`))}>Hapus</button></td></tr>}
+          </SortableTable>
         </section>
       )}
 
@@ -90,8 +99,12 @@ export default function Akademik() {
         <section className="card">
           <div className="flex justify-between items-center mb-3"><h2 className="font-extrabold text-lg">Kalender akademik</h2><div className="flex flex-wrap gap-2"><button className="btn-ghost !min-h-[44px]" onClick={() => open('range', { name: '' })}>Libur beberapa hari</button><button className="btn-ghost !min-h-[44px]" onClick={() => act(`Tambahkan libur nasional tetap tahun ${new Date().getFullYear()} (1 Jan, 1 Mei, 1 Jun, 17 Agu, 25 Des)? Libur yang tanggalnya berubah tiap tahun (Idulfitri, Idul Adha, dll.) tetap Anda tambahkan sendiri.`, () => post('/academic/calendar/national', { year: new Date().getFullYear() }))}>Libur nasional {new Date().getFullYear()}</button><button className="btn-primary !min-h-[44px]" onClick={() => open('calendar', { isHoliday: true })}>Tambah hari libur</button></div></div>
           <p className="text-sm text-muted mb-3">Pada hari libur, absensi tidak dapat diisi dan tidak ada pesan terkirim ke orang tua (ditunda ke hari ajar berikutnya). Sabtu/Minggu diatur di Pengaturan → Hari ajar.</p>
-          <TableWrap><thead><tr><th className="th">Tanggal</th><th className="th">Keterangan</th><th className="th"></th></tr></thead>
-            <tbody>{cal.data?.map((c) => <tr key={c.id}><td className="td">{fmtDate(c.date)}</td><td className="td font-semibold">{c.name} {c.isHoliday && <Badge tone="amber">Libur</Badge>}</td><td className="td text-right"><button className="text-[#8E2620] font-bold" onClick={() => act('Hapus entri kalender ini?', () => del(`/academic/calendar/${c.id}`))}>Hapus</button></td></tr>)}</tbody></TableWrap>
+          <SortableTable rows={cal.data ?? []} actions columns={[
+            { key: 'date', label: 'Tanggal' },
+            { key: 'name', label: 'Keterangan' }
+          ]}>
+            {(c) => <tr key={c.id}><td className="td">{fmtDate(c.date)}</td><td className="td font-semibold">{c.name} {c.isHoliday && <Badge tone="amber">Libur</Badge>}</td><td className="td text-right"><button className="text-[#8E2620] font-bold" onClick={() => act('Hapus entri kalender ini?', () => del(`/academic/calendar/${c.id}`))}>Hapus</button></td></tr>}
+          </SortableTable>
         </section>
       )}
 

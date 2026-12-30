@@ -1,8 +1,9 @@
 'use client';
+import { SortableTable, useServerSort } from '@/components/sortable-table';
 import { useState } from 'react';
 import { del, patch, post, useApi } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { Badge, Confirm, ErrorBox, Field, LoadingBlock, Modal, PageHeader, Pager, Select, TableWrap, useToast, Empty } from '@/components/ui';
+import { Badge, Confirm, ErrorBox, Field, LoadingBlock, Modal, PageHeader, Pager, Select, useToast, Empty } from '@/components/ui';
 import { CsvImport } from '@/components/csv-import';
 
 export default function Siswa() {
@@ -10,8 +11,9 @@ export default function Siswa() {
   const { me } = useAuth();
   const isAdmin = me?.user.role === 'ADMIN';
   const [q, setQ] = useState(''); const [classId, setClassId] = useState(''); const [page, setPage] = useState(1);
+  const order = useServerSort(setPage);
   const classes = useApi<any[]>('/academic/classes');
-  const { data, error, loading, reload } = useApi<any>(`/students?q=${encodeURIComponent(q)}&classId=${classId}&page=${page}&pageSize=25`);
+  const { data, error, loading, reload } = useApi<any>(`/students?q=${encodeURIComponent(q)}&classId=${classId}&page=${page}&pageSize=25${order.query}`);
   const [modal, setModal] = useState<null | 'new' | 'import'>(null);
   const [f, setF] = useState<any>({});
   const [sel, setSel] = useState<any>(null); // siswa yang kontaknya dikelola
@@ -47,20 +49,26 @@ export default function Siswa() {
         <input className="input max-w-xs" placeholder="Cari nama atau NIS…" aria-label="Cari siswa" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
         <Select className="max-w-[200px]" label="Kelas" value={classId} onChange={(v) => { setClassId(v); setPage(1); }}><option value="">Semua kelas</option>{classes.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>
       </div>
-      {loading && <LoadingBlock />}
+      {loading && !data && <LoadingBlock />}
       {error && <ErrorBox message={error} onRetry={reload} />}
-      {data && (
-        <div className="card">
+      {!error && data && (
+        <div className="card" aria-busy={loading}>
           {data.items.length === 0 ? <Empty title="Tidak ada siswa" /> : (
-            <TableWrap><thead><tr><th className="th">Nama</th><th className="th">NIS</th><th className="th">Kelas</th><th className="th">Kontak orang tua</th><th className="th"></th></tr></thead>
-              <tbody>{data.items.map((s: any) => {
+            <SortableTable rows={data.items} actions server={order} columns={[
+              { key: 'fullName', label: 'Nama' },
+              { key: 'nis', label: 'NIS' },
+              { key: 'class', label: 'Kelas' },
+              { key: 'contacts', label: 'Kontak orang tua' }
+            ]}>
+              {(s: any) => {
                 const ok = s.contacts.some((c: any) => c.isVerified && c.waConsent);
                 return (
                   <tr key={s.id}><td className="td font-semibold">{s.fullName}{s.status !== 'AKTIF' && <> <Badge>{s.status}</Badge></>}</td><td className="td">{s.nis ?? '-'}</td><td className="td">{s.class?.name ?? '-'}</td>
                     <td className="td">{s.contacts.length === 0 ? <Badge tone="red">Belum ada</Badge> : ok ? <Badge tone="green">Terverifikasi</Badge> : <Badge tone="amber">Belum diverifikasi</Badge>}</td>
                     <td className="td text-right"><div className="flex gap-3 justify-end text-sm font-bold"><button className="text-brand" onClick={() => setSel(s)}>Kontak</button>
                       {isAdmin && <button className="text-[#8E2620]" onClick={() => setConfirm({ text: `Arsipkan ${s.fullName}? Riwayat absensi dan nilai tetap tersimpan.`, run: () => del(`/students/${s.id}`) })}>Arsipkan</button>}</div></td></tr>);
-              })}</tbody></TableWrap>
+              }}
+            </SortableTable>
           )}
           <Pager page={data.page} pageSize={data.pageSize} total={data.total} onPage={setPage} />
         </div>

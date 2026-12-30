@@ -71,8 +71,9 @@ export class PeopleController {
 
   // Siswa
   @Roles('ADMIN', 'KEPSEK') @Get('students')
-  students(@TenantCtx() u: TenantUser, @Query('q') q?: string, @Query('classId') classId?: string, @Query('status') status?: string, @Query('page') page?: string, @Query('pageSize') pageSize?: string) {
-    return this.s.students(u, { q, classId, status, page: page ? Number(page) : undefined, pageSize: pageSize ? Number(pageSize) : undefined });
+  students(@TenantCtx() u: TenantUser, @Query('q') q?: string, @Query('classId') classId?: string, @Query('status') status?: string, @Query('page') page?: string, @Query('pageSize') pageSize?: string,
+    @Query('sort') sort?: string, @Query('direction') direction?: string) {
+    return this.s.students(u, { q, classId, status, page: page ? Number(page) : undefined, pageSize: pageSize ? Number(pageSize) : undefined, sort, direction });
   }
   @Get('classes/:id/students') classStudents(@TenantCtx() u: TenantUser, @Param('id', ParseUUIDPipe) id: string) { return this.s.classStudents(u, id); }
   @Roles('ADMIN') @Post('students') createStudent(@TenantCtx() u: TenantUser, @Body() d: StudentDto) { return this.s.createStudent(u, d); }

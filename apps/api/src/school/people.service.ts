@@ -1,3 +1,5 @@
+import { Prisma, type StudentProfile } from '@prisma/client';
+import { tableOrder, tablePage, type PageOptions } from '../common/lib/table-page';
 import { BadRequestException, ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
 import { AuditService } from '../common/audit.service';
@@ -148,27 +150,46 @@ export class PeopleService {
   }
 
   // ================= SISWA =================
-  async students(u: TenantUser, p: { q?: string; classId?: string; status?: string; page?: number; pageSize?: number }) {
-    const page = Math.max(1, p.page ?? 1);
-    const pageSize = Math.min(100, Math.max(1, p.pageSize ?? 25));
+  async students(u: TenantUser, p: { q?: string; classId?: string; status?: string } & PageOptions) {
     return this.prisma.forTenant(u.tenantId, async (tx) => {
-      const where: any = { deletedAt: null };
-      if (p.status) where.status = p.status;
-      if (p.q) where.OR = [{ fullName: { contains: p.q, mode: 'insensitive' } }, { nis: { contains: p.q } }, { nisn: { contains: p.q } }];
-      if (p.classId) where.enrollments = { some: { classId: p.classId, endedAt: null } };
-      const [total, rows] = await Promise.all([
-        tx.studentProfile.count({ where }),
-        tx.studentProfile.findMany({
-          where, orderBy: { fullName: 'asc' }, skip: (page - 1) * pageSize, take: pageSize,
-          include: { contacts: true, enrollments: { where: { endedAt: null }, include: { class: { select: { id: true, name: true } } } } },
-        }),
-      ]);
+      const search = `%${p.q}%`;
+      const source = Prisma.sql`
+        FROM student_profiles s
+        LEFT JOIN LATERAL (
+          SELECT c.id, c.name FROM enrollments e JOIN school_classes c ON c.id = e.class_id
+          WHERE e.student_id = s.id AND e.ended_at IS NULL
+            ${p.classId ? Prisma.sql`AND e.class_id = ${p.classId}::uuid` : Prisma.empty}
+          ORDER BY e.started_at DESC, e.id LIMIT 1
+        ) cls ON true
+        WHERE s.deleted_at IS NULL
+          ${p.classId ? Prisma.sql`AND cls.id IS NOT NULL` : Prisma.empty}
+          ${p.status ? Prisma.sql`AND s.status = ${p.status}::student_status` : Prisma.empty}
+          ${p.q ? Prisma.sql`AND (s.full_name ILIKE ${search} OR s.nis LIKE ${search} OR s.nisn LIKE ${search})` : Prisma.empty}`;
+      const order = tableOrder(p, {
+        fullName: Prisma.sql`lower(s.full_name)`,
+        nis: Prisma.sql`CASE WHEN s.nis ~ '^[0-9]{1,30}$' THEN lpad(s.nis, 30, '0') ELSE lower(nullif(s.nis, '')) END`,
+        class: Prisma.sql`CASE WHEN cls.name ~ '^[0-9]' THEN lpad(substring(cls.name from '^[0-9]+'), 8, '0') || lower(cls.name)
+          ELSE lower(cls.name) END`,
+        // Urutan label: Belum ada, Belum diverifikasi, Terverifikasi.
+        contacts: Prisma.sql`(SELECT CASE WHEN count(*) = 0 THEN 0
+          WHEN bool_or(pc.is_verified AND pc.wa_consent) THEN 2 ELSE 1 END
+          FROM parent_contacts pc WHERE pc.student_id = s.id)`,
+      }, p.sort === 'fullName' ? Prisma.sql`s.id` : Prisma.sql`lower(s.full_name), s.id`);
+      type StudentRow = Pick<StudentProfile, 'id' | 'nis' | 'nisn' | 'fullName' | 'gender' | 'status' | 'entryYear'>
+        & { class: { id: string; name: string } | null };
+      const { rows, ...pagination } = await tablePage<StudentRow>(tx, p, {
+        select: Prisma.sql`s.id, s.nis, s.nisn, s.full_name AS "fullName", s.gender, s.status,
+          s.entry_year AS "entryYear", row_to_json(cls) AS class`,
+        source, order,
+      });
+      const contacts = await tx.parentContact.findMany({ where: { studentId: { in: rows.map(s => s.id) } } });
       return {
-        total, page, pageSize,
+        ...pagination,
         items: rows.map((s) => ({
-          id: s.id, nis: s.nis, nisn: s.nisn, fullName: s.fullName, gender: s.gender, status: s.status, entryYear: s.entryYear,
-          class: s.enrollments[0]?.class ?? null,
-          contacts: s.contacts.map((c) => ({ id: c.id, name: c.name, relation: c.relation, phone: c.phoneE164, isPrimary: c.isPrimary, isVerified: c.isVerified, waConsent: c.waConsent })),
+          ...s,
+          contacts: contacts.filter(c => c.studentId === s.id).map((c) => ({
+            id: c.id, name: c.name, relation: c.relation, phone: c.phoneE164, isPrimary: c.isPrimary, isVerified: c.isVerified, waConsent: c.waConsent,
+          })),
         })),
       };
     });

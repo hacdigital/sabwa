@@ -12,8 +12,9 @@ export class NotificationsController {
   constructor(private s: NotificationsService) {}
 
   @Roles('ADMIN', 'KEPSEK') @Get()
-  list(@TenantCtx() u: TenantUser, @Query('status') status?: string, @Query('from') from?: string, @Query('to') to?: string, @Query('studentId') studentId?: string, @Query('followup') followup?: string, @Query('page') page?: string) {
-    return this.s.list(u, { status, from, to, studentId, followup: followup === 'true', page: page ? Number(page) : undefined });
+  list(@TenantCtx() u: TenantUser, @Query('status') status?: string, @Query('from') from?: string, @Query('to') to?: string, @Query('studentId') studentId?: string, @Query('followup') followup?: string, @Query('page') page?: string,
+    @Query('sort') sort?: string, @Query('direction') direction?: string) {
+    return this.s.list(u, { status, from, to, studentId, followup: followup === 'true', page: page ? Number(page) : undefined, sort, direction });
   }
   @Roles('ADMIN', 'KEPSEK') @Get('summary') summary(@TenantCtx() u: TenantUser, @Query('from') from?: string, @Query('to') to?: string) { return this.s.summary(u, from, to); }
   @Roles('ADMIN') @Get('templates') templates(@TenantCtx() u: TenantUser) { return this.s.templates(u); }

@@ -1,9 +1,10 @@
 'use client';
+import { SortableTable } from '@/components/sortable-table';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { del, post, put, useApi } from '@/lib/api';
-import { Badge, Confirm, ErrorBox, Field, LoadingBlock, Modal, PageHeader, TableWrap, useToast } from '@/components/ui';
+import { Badge, Confirm, ErrorBox, Field, LoadingBlock, Modal, PageHeader, useToast } from '@/components/ui';
 
 export default function GradeSheet() {
   const { assignmentId } = useParams<{ assignmentId: string }>();
@@ -47,19 +48,37 @@ export default function GradeSheet() {
         actions={editable ? <button className="btn-primary" onClick={() => setNewCat(true)}>Tambah komponen</button> : undefined} />
       <div className="mb-4"><Badge tone={data.weightsComplete ? 'green' : 'amber'}>Total bobot {data.weightsTotal}%{data.weightsComplete ? '' : ' — harus 100% agar nilai akhir terhitung'}</Badge></div>
       <div className="card">
-        <TableWrap>
-          <thead><tr><th className="th">Nama</th>{data.categories.map((c: any) => (
-            <th key={c.id} className="th">{c.name}<div className="text-[11px] font-normal text-muted">bobot {c.weight}% · maks {c.maxScore}</div>
-              {editable && <div className="flex gap-2 mt-1 no-print"><button className="text-brand text-xs font-bold" disabled={busy || !edits[c.id]} onClick={() => saveCat(c.id)}>Simpan</button><button className="text-[#8E2620] text-xs font-bold" onClick={() => setDelCat(c)}>Hapus</button></div>}
-            </th>))}<th className="th">Akhir</th><th className="th">Predikat</th></tr></thead>
-          <tbody>{data.students.map((s: any) => (
+        <SortableTable rows={data.students} columns={[
+          { key: 'name', label: 'Nama' },
+          ...data.categories.map((c: any) => ({
+            key: c.id, label: c.name,
+            value: (s: any) => {
+              const score = edits[c.id]?.[s.id] ?? s.scores[c.id];
+              return score == null || score === '' ? null : Number(score);
+            },
+            details: (
+              <div className="pb-2">
+                <div className="text-[11px] font-normal text-muted">bobot {c.weight}% · maks {c.maxScore}</div>
+                {editable && (
+                  <div className="flex gap-2 mt-1 no-print">
+                    <button className="text-brand text-xs font-bold" disabled={busy || !edits[c.id]} onClick={() => saveCat(c.id)}>Simpan</button>
+                    <button className="text-[#8E2620] text-xs font-bold" onClick={() => setDelCat(c)}>Hapus</button>
+                  </div>
+                )}
+              </div>
+            ),
+          })),
+          { key: 'final', label: 'Akhir' },
+          { key: 'predicate', label: 'Predikat' }
+        ]}>
+          {(s: any) => (
             <tr key={s.id}><td className="td font-semibold">{s.name}</td>
               {data.categories.map((c: any) => (
                 <td key={c.id} className="td">{editable
                   ? <input inputMode="decimal" className="input !min-h-[40px] !w-20 text-center" aria-label={`${c.name} ${s.name}`} value={edits[c.id]?.[s.id] ?? (s.scores[c.id] ?? '')} onChange={(e) => setScore(c.id, s.id, e.target.value)} />
                   : (s.scores[c.id] ?? '-')}</td>))}
-              <td className="td font-bold">{s.final ?? '-'}</td><td className="td">{s.predicate ?? '-'}</td></tr>))}</tbody>
-        </TableWrap>
+              <td className="td font-bold">{s.final ?? '-'}</td><td className="td">{s.predicate ?? '-'}</td></tr>)}
+        </SortableTable>
       </div>
       <Modal open={newCat} title="Komponen penilaian baru" onClose={() => setNewCat(false)}>
         <div className="space-y-4">

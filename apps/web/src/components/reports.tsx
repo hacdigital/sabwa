@@ -1,8 +1,9 @@
 'use client';
+import { SortableTable } from '@/components/sortable-table';
 import { useState } from 'react';
 import { useApi } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { Empty, ErrorBox, Field, LoadingBlock, PageHeader, Select, TableWrap } from './ui';
+import { Empty, ErrorBox, Field, LoadingBlock, PageHeader, Select } from './ui';
 import { fmtDate, monthStartStr, todayStr } from '@/lib/format';
 
 export function ExportBar({ base }: { base: string }) {
@@ -43,12 +44,20 @@ export function StudentAttendanceReport({ lockedClassId, title = 'Rekap absensi 
         <div className="card">
           <p className="text-sm text-muted mb-3">Periode {fmtDate(data.period.from)} s.d. {fmtDate(data.period.to)}</p>
           {data.items.length === 0 ? <Empty title="Belum ada data pada periode ini" /> : (
-            <TableWrap>
-              <thead><tr><th className="th">Nama</th><th className="th">Kelas</th><th className="th">Hadir</th><th className="th">Terlambat</th><th className="th">Sakit</th><th className="th">Izin</th><th className="th">Alpa</th><th className="th">% Hadir</th></tr></thead>
-              <tbody>{data.items.map((r: any) => (
+            <SortableTable rows={data.items} columns={[
+              { key: 'name', label: 'Nama' },
+              { key: 'className', label: 'Kelas' },
+              { key: 'hadir', label: 'Hadir' },
+              { key: 'terlambat', label: 'Terlambat' },
+              { key: 'sakit', label: 'Sakit' },
+              { key: 'izin', label: 'Izin' },
+              { key: 'alpa', label: 'Alpa' },
+              { key: 'percent', label: '% Hadir' }
+            ]}>
+              {(r: any) => (
                 <tr key={r.studentId}><td className="td font-semibold">{r.name}</td><td className="td">{r.className}</td><td className="td">{r.hadir}</td><td className="td">{r.terlambat}</td><td className="td">{r.sakit}</td><td className="td">{r.izin}</td><td className="td">{r.alpa}</td><td className="td font-bold">{r.percent ?? '-'}{r.percent != null && '%'}</td></tr>
-              ))}</tbody>
-            </TableWrap>
+              )}
+            </SortableTable>
           )}
         </div>
       )}
@@ -71,8 +80,17 @@ export function TeacherAttendanceReport() {
       {loading && <LoadingBlock />}
       {error && <ErrorBox message={error} onRetry={reload} />}
       {data && <div className="card">{data.items.length === 0 ? <Empty title="Belum ada data" /> : (
-        <TableWrap><thead><tr><th className="th">Guru</th><th className="th">Hadir</th><th className="th">Sakit</th><th className="th">Izin</th><th className="th">Alpa</th><th className="th">Dinas</th><th className="th">% Hadir</th></tr></thead>
-          <tbody>{data.items.map((r: any) => <tr key={r.teacherId}><td className="td font-semibold">{r.name}</td><td className="td">{r.hadir}</td><td className="td">{r.sakit}</td><td className="td">{r.izin}</td><td className="td">{r.alpa}</td><td className="td">{r.dinas}</td><td className="td font-bold">{r.percent ?? '-'}{r.percent != null && '%'}</td></tr>)}</tbody></TableWrap>
+        <SortableTable rows={data.items} columns={[
+          { key: 'name', label: 'Guru' },
+          { key: 'hadir', label: 'Hadir' },
+          { key: 'sakit', label: 'Sakit' },
+          { key: 'izin', label: 'Izin' },
+          { key: 'alpa', label: 'Alpa' },
+          { key: 'dinas', label: 'Dinas' },
+          { key: 'percent', label: '% Hadir' }
+        ]}>
+          {(r: any) => <tr key={r.teacherId}><td className="td font-semibold">{r.name}</td><td className="td">{r.hadir}</td><td className="td">{r.sakit}</td><td className="td">{r.izin}</td><td className="td">{r.alpa}</td><td className="td">{r.dinas}</td><td className="td font-bold">{r.percent ?? '-'}{r.percent != null && '%'}</td></tr>}
+        </SortableTable>
       )}</div>}
     </>
   );
@@ -86,11 +104,16 @@ export function GradeRecapReport() {
     <>
       <PageHeader title="Rekap nilai akhir" actions={classId ? <ExportBar base={`/reports/grades?classId=${classId}`} /> : undefined} />
       <div className="card mb-5 max-w-sm no-print"><Field label="Kelas"><Select value={classId} onChange={setClassId}><option value="">Pilih kelas…</option>{classes.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></Field></div>
-      {loading && <LoadingBlock />}
-      {error && <ErrorBox message={error} onRetry={reload} />}
-      {data && <div className="card"><p className="text-sm text-muted mb-3">{data.semester}. Nilai akhir hanya terisi bila bobot komponen mapel tepat 100%.</p>
-        <TableWrap><thead><tr><th className="th">Nama</th>{data.subjects.map((s: string) => <th key={s} className="th">{s}</th>)}<th className="th">Rata-rata</th></tr></thead>
-          <tbody>{data.items.map((r: any) => <tr key={r.studentId ?? r.nis}><td className="td font-semibold">{r.name}</td>{data.subjects.map((s: string) => <td key={s} className="td">{r.finals[s] ?? '-'}</td>)}<td className="td font-bold">{r.average ?? '-'}</td></tr>)}</tbody></TableWrap></div>}
+      {classId && (error ? <ErrorBox message={error} onRetry={reload} /> : !data || loading ? <LoadingBlock /> : (
+        <div className="card"><p className="text-sm text-muted mb-3">{data.semester}. Nilai akhir hanya terisi bila bobot komponen mapel tepat 100%.</p>
+        <SortableTable rows={data.items} columns={[
+          { key: 'name', label: 'Nama' },
+          ...data.subjects.map((subject: string) => ({ key: `subject:${subject}`, label: subject, value: (row: any) => row.finals[subject] })),
+          { key: 'average', label: 'Rata-rata' }
+        ]}>
+          {(r: any) => <tr key={r.studentId ?? r.nis}><td className="td font-semibold">{r.name}</td>{data.subjects.map((s: string) => <td key={s} className="td">{r.finals[s] ?? '-'}</td>)}<td className="td font-bold">{r.average ?? '-'}</td></tr>}
+        </SortableTable></div>
+      ))}
     </>
   );
 }

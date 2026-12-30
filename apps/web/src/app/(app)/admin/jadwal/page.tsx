@@ -1,9 +1,10 @@
 'use client';
+import { SortableTable } from '@/components/sortable-table';
 import { useState } from 'react';
 import { del, post, useApi } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { DAYS } from '@/lib/format';
-import { Badge, Confirm, ErrorBox, Field, LoadingBlock, Modal, PageHeader, Select, Tabs, TableWrap, useToast, Empty } from '@/components/ui';
+import { Badge, Confirm, ErrorBox, Field, LoadingBlock, Modal, PageHeader, Select, Tabs, useToast, Empty } from '@/components/ui';
 
 export default function AdminJadwal() {
   const toast = useToast();
@@ -42,17 +43,30 @@ export default function AdminJadwal() {
           {schedules.loading && <LoadingBlock />}
           {schedules.error && <ErrorBox message={schedules.error} onRetry={schedules.reload} />}
           <div className="card">{schedules.data?.length === 0 ? <Empty title="Belum ada jadwal" /> : (
-            <TableWrap><thead><tr><th className="th">Hari</th><th className="th">Jam</th><th className="th">Kelas</th><th className="th">Mapel</th><th className="th">Guru</th><th className="th">Ruang</th><th className="th"></th></tr></thead>
-              <tbody>{schedules.data?.slice().sort((a, b) => a.dayOfWeek - b.dayOfWeek || a.start.localeCompare(b.start)).map((s) => (
+            <SortableTable rows={schedules.data?.slice().sort((a, b) => a.dayOfWeek - b.dayOfWeek || a.start.localeCompare(b.start)) ?? []} actions columns={[
+              { key: 'dayOfWeek', label: 'Hari' },
+              { key: 'start', label: 'Jam' },
+              { key: 'class', label: 'Kelas', value: s => s.class.name },
+              { key: 'subject', label: 'Mapel', value: s => s.subject.name },
+              { key: 'teacher', label: 'Guru', value: s => s.teacher.name },
+              { key: 'room', label: 'Ruang' }
+            ]}>
+              {(s) => (
                 <tr key={s.id}><td className="td">{DAYS[s.dayOfWeek]}</td><td className="td whitespace-nowrap">{s.start}–{s.end}</td><td className="td">{s.class.name}</td><td className="td font-semibold">{s.subject.name}</td><td className="td">{s.teacher.name}</td><td className="td">{s.room ?? '-'}</td>
-                  <td className="td text-right">{isAdmin && <button className="text-[#8E2620] font-bold" onClick={() => setConfirm({ text: 'Nonaktifkan jadwal ini? Riwayat absensi tetap tersimpan.', run: () => del(`/schedules/${s.id}`) })}>Nonaktifkan</button>}</td></tr>))}</tbody></TableWrap>)}</div>
+                  <td className="td text-right">{isAdmin && <button className="text-[#8E2620] font-bold" onClick={() => setConfirm({ text: 'Nonaktifkan jadwal ini? Riwayat absensi tetap tersimpan.', run: () => del(`/schedules/${s.id}`) })}>Nonaktifkan</button>}</td></tr>)}
+            </SortableTable>)}</div>
         </>
       )}
       {tab === 'asg' && (
         <div className="card">{assignments.data?.length === 0 ? <Empty title="Belum ada penugasan" hint="Tugaskan guru ke kelas dan mapel sebelum membuat jadwal." /> : (
-          <TableWrap><thead><tr><th className="th">Guru</th><th className="th">Kelas</th><th className="th">Mapel</th><th className="th"></th></tr></thead>
-            <tbody>{assignments.data?.map((a) => <tr key={a.id}><td className="td font-semibold">{a.teacher?.name ?? a.teacherName}</td><td className="td">{a.class.name}</td><td className="td">{a.subject.name}</td>
-              <td className="td text-right">{isAdmin && <button className="text-[#8E2620] font-bold" onClick={() => setConfirm({ text: 'Hapus penugasan ini? Hanya bisa bila belum ada jadwal, absensi, atau nilai.', run: () => del(`/assignments/${a.id}`) })}>Hapus</button>}</td></tr>)}</tbody></TableWrap>)}</div>
+          <SortableTable rows={assignments.data ?? []} actions columns={[
+            { key: 'teacher', label: 'Guru', value: a => a.teacher?.name ?? a.teacherName },
+            { key: 'class', label: 'Kelas', value: a => a.class.name },
+            { key: 'subject', label: 'Mapel', value: a => a.subject.name }
+          ]}>
+            {(a) => <tr key={a.id}><td className="td font-semibold">{a.teacher?.name ?? a.teacherName}</td><td className="td">{a.class.name}</td><td className="td">{a.subject.name}</td>
+              <td className="td text-right">{isAdmin && <button className="text-[#8E2620] font-bold" onClick={() => setConfirm({ text: 'Hapus penugasan ini? Hanya bisa bila belum ada jadwal, absensi, atau nilai.', run: () => del(`/assignments/${a.id}`) })}>Hapus</button>}</td></tr>}
+          </SortableTable>)}</div>
       )}
 
       <Modal open={modal === 'asg'} title="Tugaskan guru" onClose={() => setModal(null)}>

@@ -1,3 +1,5 @@
+import { Prisma, type NotificationQueue } from '@prisma/client';
+import { tableOrder, tablePage, type PageOptions } from '../common/lib/table-page';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { AuditService } from '../common/audit.service';
 import { DEFAULT_TEMPLATES, TEMPLATE_VARIABLES } from '../common/lib/message';
@@ -14,24 +16,38 @@ const TYPES = ['DAILY_ABSENCE', 'LESSON_ABSENCE', 'DIGEST_ABSENCE'] as const;
 export class NotificationsService {
   constructor(private prisma: PrismaService, private audit: AuditService, private delivery: DeliveryService, private qs: QueueSyncService) {}
 
-  async list(u: TenantUser, f: { status?: string; from?: string; to?: string; studentId?: string; followup?: boolean; page?: number; pageSize?: number }) {
-    const page = Math.max(1, f.page ?? 1);
-    const pageSize = Math.min(100, f.pageSize ?? 25);
+  async list(u: TenantUser, f: { status?: string; from?: string; to?: string; studentId?: string; followup?: boolean } & PageOptions) {
     return this.prisma.forTenant(u.tenantId, async (tx) => {
-      const where: any = {
-        ...(f.status ? { status: f.status } : {}), ...(f.studentId ? { studentId: f.studentId } : {}), ...(f.followup ? { followupNeeded: true } : {}),
-        ...(f.from || f.to ? { forDate: { ...(f.from ? { gte: toDbDate(f.from) } : {}), ...(f.to ? { lte: toDbDate(f.to) } : {}) } } : {}),
-      };
-      const [total, rows] = await Promise.all([
-        tx.notificationQueue.count({ where }),
-        tx.notificationQueue.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize }),
-      ]);
-      const students = await tx.studentProfile.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.studentId))] } }, select: { id: true, fullName: true } });
-      const name = new Map(students.map((s) => [s.id, s.fullName]));
+      const source = Prisma.sql`
+        FROM notification_queue n LEFT JOIN student_profiles s ON s.id = n.student_id
+        WHERE true
+          ${f.status ? Prisma.sql`AND n.status = ${f.status}::notification_status` : Prisma.empty}
+          ${f.studentId ? Prisma.sql`AND n.student_id = ${f.studentId}::uuid` : Prisma.empty}
+          ${f.followup ? Prisma.sql`AND n.followup_needed` : Prisma.empty}
+          ${f.from ? Prisma.sql`AND n.for_date >= ${toDbDate(f.from)}::date` : Prisma.empty}
+          ${f.to ? Prisma.sql`AND n.for_date <= ${toDbDate(f.to)}::date` : Prisma.empty}`;
+      // Sortir jenis dan status menurut label bahasa Indonesia yang dibaca pengguna.
+      const order = tableOrder(f, {
+        student: Prisma.sql`lower(s.full_name)`,
+        type: Prisma.sql`CASE n.type WHEN 'DAILY_ABSENCE' THEN 'Absensi harian'
+          WHEN 'LESSON_ABSENCE' THEN 'Absensi mapel' WHEN 'DIGEST_ABSENCE' THEN 'Ringkasan harian' END`,
+        forDate: Prisma.sql`n.for_date`,
+        status: Prisma.sql`CASE n.status WHEN 'PENDING' THEN 'Menunggu' WHEN 'PROCESSING' THEN 'Diproses'
+          WHEN 'SENT' THEN 'Terkirim' WHEN 'DELIVERED' THEN 'Diterima' WHEN 'FAILED' THEN 'Gagal' WHEN 'CANCELLED' THEN 'Dibatalkan' END`,
+        sentAt: Prisma.sql`n.sent_at`,
+      }, Prisma.sql`n.created_at DESC, n.id`);
+      type NotificationRow = Pick<NotificationQueue, 'id' | 'type' | 'status' | 'studentId' | 'forDate' | 'scheduledAt'
+        | 'sentAt' | 'deliveredAt' | 'attempts' | 'lastError' | 'toPhone' | 'followupNeeded'> & { studentName: string | null };
+      const { rows, ...pagination } = await tablePage<NotificationRow>(tx, f, {
+        select: Prisma.sql`n.id, n.type, n.status, n.student_id AS "studentId", s.full_name AS "studentName",
+          n.for_date AS "forDate", n.scheduled_at AS "scheduledAt", n.sent_at AS "sentAt", n.delivered_at AS "deliveredAt",
+          n.attempts, n.last_error AS "lastError", n.to_phone AS "toPhone", n.followup_needed AS "followupNeeded"`,
+        source, order,
+      });
       return {
-        total, page, pageSize,
+        ...pagination,
         items: rows.map((r) => ({
-          id: r.id, type: r.type, status: r.status, student: { id: r.studentId, name: name.get(r.studentId) ?? '-' }, forDate: fromDbDate(r.forDate),
+          id: r.id, type: r.type, status: r.status, student: { id: r.studentId, name: r.studentName ?? '-' }, forDate: fromDbDate(r.forDate),
           scheduledAt: r.scheduledAt, sentAt: r.sentAt, deliveredAt: r.deliveredAt, attempts: r.attempts, lastError: r.lastError,
           phone: maskPhone(r.toPhone), followupNeeded: r.followupNeeded,
         })),

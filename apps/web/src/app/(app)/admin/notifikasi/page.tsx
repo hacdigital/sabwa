@@ -1,8 +1,9 @@
 'use client';
+import { SortableTable, useServerSort } from '@/components/sortable-table';
 import { useEffect, useState } from 'react';
 import { post, put, useApi } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { Badge, ErrorBox, Field, LoadingBlock, PageHeader, Pager, Select, Tabs, TableWrap, useToast, Empty } from '@/components/ui';
+import { Badge, ErrorBox, Field, LoadingBlock, PageHeader, Pager, Select, Tabs, useToast, Empty } from '@/components/ui';
 import { NOTIF_STATUS, NOTIF_TYPE, fmtDate, fmtDateTime } from '@/lib/format';
 
 const tone = (s: string) => (s === 'FAILED' ? 'red' : s === 'SENT' || s === 'DELIVERED' ? 'green' : s === 'CANCELLED' ? 'gray' : 'amber') as any;
@@ -13,7 +14,8 @@ export default function Notifikasi() {
   const isAdmin = me?.user.role === 'ADMIN';
   const [tab, setTab] = useState('antrean');
   const [status, setStatus] = useState(''); const [followup, setFollowup] = useState(false); const [page, setPage] = useState(1);
-  const list = useApi<any>(`/notifications?status=${status}&followup=${followup}&page=${page}`);
+  const order = useServerSort(setPage);
+  const list = useApi<any>(`/notifications?status=${status}&followup=${followup}&page=${page}${order.query}`);
   const summary = useApi<any>('/notifications/summary');
   const templates = useApi<any>(isAdmin ? '/notifications/templates' : null);
   const [bodies, setBodies] = useState<Record<string, string>>({});
@@ -34,18 +36,25 @@ export default function Notifikasi() {
             <Select className="max-w-[200px]" label="Status" value={status} onChange={(v) => { setStatus(v); setPage(1); }}><option value="">Semua status</option>{Object.entries(NOTIF_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select>
             <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" className="w-5 h-5" checked={followup} onChange={(e) => { setFollowup(e.target.checked); setPage(1); }} /> Perlu tindak lanjut</label>
           </div>
-          {list.loading && <LoadingBlock />}
+          {list.loading && !list.data && <LoadingBlock />}
           {list.error && <ErrorBox message={list.error} onRetry={list.reload} />}
-          {list.data && <div className="card">{list.data.items.length === 0 ? <Empty title="Belum ada pesan" /> : (
-            <TableWrap><thead><tr><th className="th">Siswa</th><th className="th">Jenis</th><th className="th">Tanggal</th><th className="th">Status</th><th className="th">Dikirim</th><th className="th"></th></tr></thead>
-              <tbody>{list.data.items.map((n: any) => (
+          {!list.error && list.data && <div className="card" aria-busy={list.loading}>{list.data.items.length === 0 ? <Empty title="Belum ada pesan" /> : (
+            <SortableTable rows={list.data.items} actions server={order} columns={[
+              { key: 'student', label: 'Siswa' },
+              { key: 'type', label: 'Jenis' },
+              { key: 'forDate', label: 'Tanggal' },
+              { key: 'status', label: 'Status' },
+              { key: 'sentAt', label: 'Dikirim' }
+            ]}>
+              {(n: any) => (
                 <tr key={n.id}><td className="td font-semibold">{n.student.name}<div className="text-xs text-muted font-normal">{n.phone}</div></td><td className="td">{NOTIF_TYPE[n.type]}</td><td className="td">{fmtDate(n.forDate)}</td>
                   <td className="td"><Badge tone={tone(n.status)}>{NOTIF_STATUS[n.status]}</Badge>{n.followupNeeded && <div className="text-xs text-[#8E2620] mt-1">Status absensi berubah setelah pesan terkirim</div>}{n.lastError && <div className="text-xs text-muted mt-1">{n.lastError}</div>}</td>
                   <td className="td">{n.sentAt ? fmtDateTime(n.sentAt) : '-'}</td>
                   <td className="td text-right">{isAdmin && <div className="flex gap-3 justify-end text-sm font-bold">
                     {n.status === 'FAILED' && <button className="text-brand" onClick={() => act(`/notifications/${n.id}/retry`, 'Dijadwalkan ulang')}>Coba lagi</button>}
                     {n.status === 'PENDING' && <button className="text-[#8E2620]" onClick={() => act(`/notifications/${n.id}/cancel`, 'Dibatalkan')}>Batalkan</button>}
-                    {n.followupNeeded && <button className="text-brand" onClick={() => act(`/notifications/${n.id}/followup-done`, 'Ditandai selesai')}>Selesai</button>}</div>}</td></tr>))}</tbody></TableWrap>)}
+                    {n.followupNeeded && <button className="text-brand" onClick={() => act(`/notifications/${n.id}/followup-done`, 'Ditandai selesai')}>Selesai</button>}</div>}</td></tr>)}
+            </SortableTable>)}
             <Pager page={list.data.page} pageSize={list.data.pageSize} total={list.data.total} onPage={setPage} /></div>}
         </>
       )}
