@@ -1,8 +1,9 @@
 'use client';
+import { SortableTable } from '@/components/sortable-table';
 import { useState } from 'react';
 import { post, useApi } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { Badge, Confirm, ErrorBox, Field, LoadingBlock, Modal, PageHeader, Select, TableWrap, useToast } from '@/components/ui';
+import { Badge, Confirm, ErrorBox, Field, LoadingBlock, Modal, PageHeader, Select, useToast } from '@/components/ui';
 import { fmtDate } from '@/lib/format';
 
 export default function WaliKelas() {
@@ -33,8 +34,13 @@ export default function WaliKelas() {
       {homerooms.error && <ErrorBox message={homerooms.error} onRetry={reload} />}
       <div className="card mb-6">
         <h2 className="font-extrabold text-lg mb-3">Wali kelas aktif</h2>
-        <TableWrap><thead><tr><th className="th">Kelas</th><th className="th">Wali kelas</th><th className="th">Sejak</th><th className="th"></th></tr></thead>
-          <tbody>{active.map((h) => <tr key={h.id}><td className="td font-semibold">{h.class.name}</td><td className="td">{h.teacher.name}</td><td className="td">{fmtDate(h.validFrom)}</td><td className="td text-right">{canEdit && <button className="text-[#8E2620] font-bold" onClick={() => setEnd(h)}>Akhiri</button>}</td></tr>)}</tbody></TableWrap>
+        <SortableTable rows={active} actions columns={[
+          { key: 'class', label: 'Kelas', value: h => h.class.name },
+          { key: 'teacher', label: 'Wali kelas', value: h => h.teacher.name },
+          { key: 'validFrom', label: 'Sejak' }
+        ]}>
+          {(h) => <tr key={h.id}><td className="td font-semibold">{h.class.name}</td><td className="td">{h.teacher.name}</td><td className="td">{fmtDate(h.validFrom)}</td><td className="td text-right">{canEdit && <button className="text-[#8E2620] font-bold" onClick={() => setEnd(h)}>Akhiri</button>}</td></tr>}
+        </SortableTable>
       </div>
       {canEdit && unassigned.length > 0 && (
         <div className="card">

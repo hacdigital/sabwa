@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Icon, Logo } from './icons';
 import { LoadingBlock } from './ui';
 import { ThemeToggle } from './theme';
-import { TZ, fmtDay, initials, v } from '@/lib/format';
+import { TZ, fmtDay, initials } from '@/lib/format';
 import { post } from '@/lib/api';
 import { navFor, useAuth, type Me, type NavItem } from '@/lib/auth';
 
@@ -70,7 +70,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const timeText = now?.toLocaleTimeString('id-ID', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).replace('.', ':') ?? '';
 
   const sidebar = (
-    <div className="flex flex-col gap-6 h-full relative">
+    <div className="sidebar-content flex flex-col gap-6 h-full relative">
       <div className="flex items-center gap-3 px-1">
         <Logo size={44} />
         <div className="min-w-0"><div className="font-display text-xl font-extrabold leading-tight">SABWA</div><div className="text-xs text-[#9FCBC8] truncate">{me.school?.name ?? 'Pengelola platform'}</div></div>
@@ -94,10 +94,10 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen">
-      <aside className="hidden lg:block fixed inset-y-0 left-0 z-30 w-[284px] text-white p-5 h-screen h-[100dvh] overflow-y-auto overflow-x-hidden overscroll-contain isolate" style={{ background: 'linear-gradient(170deg,#0B5A5F 0%,#0A4F55 45%,#06363B 100%)' }}>
+      <aside className="desktop-sidebar hidden lg:block fixed inset-y-0 left-0 z-30 w-[284px] text-white p-5 h-[100dvh] overflow-clip isolate" style={{ background: 'linear-gradient(170deg,#0B5A5F 0%,#0A4F55 45%,#06363B 100%)' }}>
         <div className="absolute inset-0 dots pointer-events-none" aria-hidden="true" />
-        <div className="blob absolute -top-24 -left-20 w-72 h-72 rounded-full bg-[#14958F]/40 blur-3xl pointer-events-none" aria-hidden="true" />
-        <div className="blob absolute -bottom-28 -right-24 w-72 h-72 rounded-full bg-accent/20 blur-3xl pointer-events-none" style={{ ...v(2) }} aria-hidden="true" />
+        <div className="absolute -top-24 -left-20 w-72 h-72 rounded-full bg-[#14958F]/40 blur-3xl pointer-events-none" aria-hidden="true" />
+        <div className="absolute -bottom-28 -right-24 w-72 h-72 rounded-full bg-accent/20 blur-3xl pointer-events-none" aria-hidden="true" />
         <div className="relative h-full">{sidebar}</div>
       </aside>
 

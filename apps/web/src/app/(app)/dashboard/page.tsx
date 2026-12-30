@@ -3,9 +3,9 @@ import Link from 'next/link';
 import { useApi } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { Icon } from '@/components/icons';
-import { AreaChart, BarChart, CountUp, Donut, Meter, Panel, Ring } from '@/components/charts';
+import { AreaChart, BarChart, Donut, Meter, Panel, Ring } from '@/components/charts';
 import { Badge, Empty, ErrorBox, LoadingBlock, StatCard } from '@/components/ui';
-import { v, NOTIF_STATUS, STATUS_LABEL, STATUS_STYLE, fmtDateTime, longDate } from '@/lib/format';
+import { NOTIF_STATUS, STATUS_LABEL, STATUS_STYLE, fmtDateTime, longDate } from '@/lib/format';
 
 const sum = (c: Record<string, number> = {}) => Object.values(c).reduce((a, b) => a + b, 0);
 const pctOf = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
@@ -23,10 +23,10 @@ function Hero({ name, date, school, percent, ringLabel, ringNote, chips, actions
   chips: { label: string; value: number; color: string }[]; actions: { href: string; label: string; icon: string; primary?: boolean }[];
 }) {
   return (
-    <section className="rise relative overflow-hidden rounded-[32px] text-white p-6 sm:p-9 mb-6 shadow-lift" style={{ background: 'linear-gradient(135deg,#0E7C7B 0%,#0A4F55 55%,#06363B 100%)', ...v(0) }}>
+    <section className="relative overflow-hidden rounded-[32px] text-white p-6 sm:p-9 mb-6 shadow-lift" style={{ background: 'linear-gradient(135deg,#0E7C7B 0%,#0A4F55 55%,#06363B 100%)' }}>
       <div className="absolute inset-0 grid-lines opacity-70" aria-hidden="true" />
-      <div className="blob absolute -top-28 -right-16 w-80 h-80 rounded-full bg-accent/30 blur-3xl" aria-hidden="true" />
-      <div className="blob absolute -bottom-32 left-1/3 w-80 h-80 rounded-full bg-[#14958F]/50 blur-3xl" style={{ ...v(2) }} aria-hidden="true" />
+      <div className="absolute -top-28 -right-16 w-80 h-80 rounded-full bg-accent/30 blur-3xl" aria-hidden="true" />
+      <div className="absolute -bottom-32 left-1/3 w-80 h-80 rounded-full bg-[#14958F]/50 blur-3xl" aria-hidden="true" />
       <div className="relative grid md:grid-cols-[1fr_auto] gap-8 items-center">
         <div>
           <div className="flex flex-wrap items-center gap-2 mb-4 text-sm">
@@ -43,12 +43,12 @@ function Hero({ name, date, school, percent, ringLabel, ringNote, chips, actions
         </div>
         <div className="flex flex-col items-center gap-4">
           <Ring percent={percent} size={188} stroke={16}>
-            <span className="font-display text-5xl font-extrabold leading-none"><CountUp value={percent} suffix="%" /></span>
+            <span className="font-display text-5xl font-extrabold leading-none">{percent}%</span>
             <span className="text-xs text-[#CFE6E4] mt-1.5 max-w-[110px] leading-tight">{ringLabel}</span>
           </Ring>
           <div className="flex flex-wrap justify-center gap-2 max-w-[260px]">
-            {chips.map((c, i) => (
-              <span key={c.label} className="float glass rounded-full pl-2 pr-3 py-1 text-xs font-bold flex items-center gap-1.5" style={{ ...v(i) }}>
+            {chips.map((c) => (
+              <span key={c.label} className="glass rounded-full pl-2 pr-3 py-1 text-xs font-bold flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full" style={{ background: c.color }} />{c.label} <span className="tabular-nums">{c.value}</span>
               </span>
             ))}
@@ -119,7 +119,7 @@ export default function Dashboard() {
               <Panel title={`Wali kelas ${wali.className}`} subtitle={`${wali.today.recorded} dari ${wali.today.expected} siswa terisi hari ini`} icon="users"
                 action={<Link href="/wali-kelas/absensi-harian" className="btn-accent !min-h-[40px] !px-4 text-sm">Isi</Link>}>
                 <Donut size={140} stroke={22} data={statusSegs(wali.today.counts, ['HADIR', 'SAKIT', 'IZIN', 'ALPA'])}
-                  center={<><span className="font-display text-2xl font-extrabold"><CountUp value={wali.today.recorded} /></span><span className="text-xs text-muted">terisi</span></>} />
+                  center={<><span className="font-display text-2xl font-extrabold">{wali.today.recorded.toLocaleString('id-ID')}</span><span className="text-xs text-muted">terisi</span></>} />
               </Panel>
             )}
           </div>
@@ -137,6 +137,7 @@ export default function Dashboard() {
   const sent = (d.notificationsToday.SENT ?? 0) + (d.notificationsToday.DELIVERED ?? 0);
   const isAdmin = d.role === 'ADMIN';
   const teacherC = d.teachersToday.counts;
+  const isKepsek = d.role === 'KEPSEK';
 
   return (
     <div className="space-y-6">
@@ -146,10 +147,10 @@ export default function Dashboard() {
         actions={isAdmin ? [{ href: '/admin/absensi-guru', label: 'Absensi guru', icon: 'check', primary: true }, { href: '/laporan', label: 'Laporan', icon: 'chart' }] : [{ href: '/laporan', label: 'Buka laporan', icon: 'chart', primary: true }, { href: '/admin/notifikasi', label: 'Notifikasi', icon: 'chat' }]} />
 
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-5">
-        <div className="rise min-w-0" style={{ ...v(1) }}><StatCard label="Kehadiran siswa hari ini" value={hadirPct} suffix="%" tone="green" icon="trend" hint={recorded ? `${recorded} siswa tercatat` : 'Belum ada data'} /></div>
-        <div className="rise min-w-0" style={{ ...v(2) }}><StatCard label="Siswa aktif" value={d.counts.students} tone="blue" icon="users" hint={`${d.counts.classes} kelas`} /></div>
-        <div className="rise min-w-0" style={{ ...v(3) }}><StatCard label="Guru aktif" value={d.counts.teachers} tone="amber" icon="school" hint={`${d.counts.subjects} mata pelajaran`} /></div>
-        <div className="rise min-w-0" style={{ ...v(4) }}><StatCard label="Pesan WhatsApp terkirim hari ini" value={sent} tone={(d.notificationsToday.FAILED ?? 0) > 0 ? 'red' : 'green'} icon="send" hint={(d.notificationsToday.FAILED ?? 0) > 0 ? `${d.notificationsToday.FAILED} gagal, perlu dicek` : 'Tidak ada yang gagal'} /></div>
+        <StatCard label="Kehadiran siswa hari ini" value={hadirPct} suffix="%" tone="green" icon="trend" hint={recorded ? `${recorded} siswa tercatat` : 'Belum ada data'} />
+        <StatCard label="Siswa aktif" value={d.counts.students} tone="blue" icon="users" hint={`${d.counts.classes} kelas`} />
+        <StatCard label="Guru aktif" value={d.counts.teachers} tone="amber" icon="school" hint={`${d.counts.subjects} mata pelajaran`} />
+        <StatCard label="Pesan WhatsApp terkirim hari ini" value={sent} tone={(d.notificationsToday.FAILED ?? 0) > 0 ? 'red' : 'green'} icon="send" hint={(d.notificationsToday.FAILED ?? 0) > 0 ? `${d.notificationsToday.FAILED} gagal, perlu dicek` : 'Tidak ada yang gagal'} />
       </div>
 
       <div className="grid xl:grid-cols-3 gap-6">
@@ -158,7 +159,7 @@ export default function Dashboard() {
         </Panel>
         <Panel title="Komposisi hari ini" subtitle="Absensi harian seluruh siswa" icon="pie">
           <Donut data={statusSegs(st.counts, ['HADIR', 'TERLAMBAT', 'SAKIT', 'IZIN', 'ALPA'])} size={150} stroke={24}
-            center={<><span className="font-display text-3xl font-extrabold"><CountUp value={recorded} /></span><span className="text-xs text-muted">tercatat</span></>} />
+            center={<><span className="font-display text-3xl font-extrabold">{recorded.toLocaleString('id-ID')}</span><span className="text-xs text-muted">tercatat</span></>} />
         </Panel>
       </div>
 
@@ -171,7 +172,7 @@ export default function Dashboard() {
           <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5 min-w-0">
             <div className="self-center sm:self-auto shrink-0">
               <Ring percent={pctOf(d.lessonsToday.recorded, d.lessonsToday.scheduled)} size={110} stroke={12} color="#0E7C7B" track="#E3ECEA">
-                <span className="font-display text-2xl font-extrabold"><CountUp value={pctOf(d.lessonsToday.recorded, d.lessonsToday.scheduled)} suffix="%" /></span>
+                <span className="font-display text-2xl font-extrabold">{pctOf(d.lessonsToday.recorded, d.lessonsToday.scheduled)}%</span>
               </Ring>
             </div>
             <div className="w-full min-w-0 flex-1">
@@ -190,7 +191,7 @@ export default function Dashboard() {
         </Panel>
       </div>
 
-      {d.role === 'KEPSEK' && (
+      {isKepsek && (
         <div className="grid lg:grid-cols-2 gap-6">
           <Panel title="Kelas dengan ketidakhadiran tinggi" subtitle={`30 hari terakhir, batas peringatan ${d.alertPercent}%`} icon="alert">
             {d.classesHighAbsence.length === 0 ? <p className="text-muted text-sm">Tidak ada kelas di atas batas. Bagus.</p> : (

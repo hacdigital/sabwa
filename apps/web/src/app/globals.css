@@ -73,6 +73,27 @@ body {
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
+/* Logo dan akun tetap di tempat. Hanya menu yang bisa digulir jika tinggi layar sangat terbatas. */
+.desktop-sidebar nav {
+  min-height: 0;
+  margin-right: -6px;
+  padding-right: 6px;
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+.desktop-sidebar nav::-webkit-scrollbar { display: none; }
+.desktop-sidebar nav > a { flex: 0 1 50px; min-height: 36px; }
+.desktop-sidebar nav > a:focus-visible { outline-offset: -3px; }
+@media (max-height: 760px) {
+  .desktop-sidebar .sidebar-content { gap: 12px; }
+  .desktop-sidebar nav { gap: 3px; }
+}
+@media (max-height: 610px) {
+  .desktop-sidebar { padding-block: 10px; }
+  .desktop-sidebar nav { gap: 1px; }
+  .desktop-sidebar nav > a > span:nth-child(2) { width: 32px; height: 32px; }
+}
+
 @layer components {
   .card { @apply bg-surface/90 border border-white dark:border-white/[0.06] rounded-xl3 p-5 sm:p-6 shadow-soft; }
   .card-hover { @apply transition duration-300 hover:-translate-y-1 hover:shadow-lift; }

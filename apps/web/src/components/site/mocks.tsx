@@ -1,7 +1,8 @@
 'use client';
 import type { ReactNode } from 'react';
 import { Icon } from '../icons';
-import { AreaChart, Donut, Meter, Ring, CountUp } from '../charts';
+import { SortableTable } from '../sortable-table';
+import { AreaChart, Donut, Meter, Ring } from '../charts';
 import { STATUS_STYLE } from '@/lib/format';
 
 /** Semua tampilan di sini adalah CONTOH dengan data rekaan, dibuat dari komponen yang sama dengan aplikasi. */
@@ -35,7 +36,7 @@ export function DashboardMock() {
     <MockWindow title="Dasbor · Kepala sekolah">
       <div className="grid sm:grid-cols-[auto_1fr] gap-4 items-center rounded-2xl p-4 text-white mb-4 relative overflow-hidden" style={{ background: 'linear-gradient(135deg,#0E7C7B,#0A4F55 60%,#06363B)' }}>
         <div className="absolute inset-0 grid-lines opacity-60" aria-hidden="true" />
-        <div className="relative"><Ring percent={96} size={104} stroke={11}><span className="font-display text-2xl font-extrabold"><CountUp value={96} suffix="%" /></span></Ring></div>
+        <div className="relative"><Ring percent={96} size={104} stroke={11}><span className="font-display text-2xl font-extrabold">96%</span></Ring></div>
         <div className="relative">
           <p className="font-display text-xl font-extrabold">Selamat pagi, Bu Sari</p>
           <p className="text-sm text-[#CFE6E4]">288 dari 300 siswa tercatat hadir hari ini.</p>
@@ -112,13 +113,21 @@ export function WaMock() {
 }
 
 export function GradeMock() {
+  const finalScore = ([, a, b, c]: [string, number, number, number, string]) => a * 0.2 + b * 0.3 + c * 0.5;
   const rows: [string, number, number, number, string][] = [['Aditya Pratama', 85, 80, 88, 'A'], ['Alya Rahmawati', 90, 86, 92, 'A'], ['Bagas Saputra', 70, 65, 72, 'C'], ['Citra Lestari', 78, 82, 80, 'B']];
   return (
     <MockWindow title="Nilai · Matematika · 8A">
       <div className="flex flex-wrap gap-2 mb-3"><span className="rounded-full bg-brand-tint text-brand-dark text-xs font-bold px-3 py-1">Total bobot 100%</span><span className="rounded-full bg-[#FFEBC2] text-[#6B4600] text-xs font-bold px-3 py-1">Nilai akhir otomatis</span></div>
-      <table className="w-full text-sm"><thead><tr className="text-left text-xs text-muted"><th className="py-2">Nama</th><th>UH <span className="font-normal">20%</span></th><th>UTS <span className="font-normal">30%</span></th><th>UAS <span className="font-normal">50%</span></th><th>Akhir</th></tr></thead>
-        <tbody>{rows.map(([n, a, b, c, p]) => { const f = (a * 0.2 + b * 0.3 + c * 0.5).toFixed(1); return (
-          <tr key={n} className="border-t border-line"><td className="py-2.5 font-semibold">{n}</td><td>{a}</td><td>{b}</td><td>{c}</td><td><span className="font-extrabold">{f}</span> <span className="ml-1 rounded-md bg-brand-tint text-brand-dark text-[10px] font-extrabold px-1.5 py-0.5">{p}</span></td></tr>); })}</tbody></table>
+      <SortableTable compact rows={rows} columns={[
+        { key: '0', label: 'Nama' },
+        { key: '1', label: 'UH 20%' },
+        { key: '2', label: 'UTS 30%' },
+        { key: '3', label: 'UAS 50%' },
+        { key: 'final', label: 'Akhir', value: finalScore },
+      ]}>
+        {(row) => { const [n, a, b, c, p] = row; const f = finalScore(row).toFixed(1); return (
+          <tr key={n} className="border-t border-line"><td className="py-2.5 font-semibold">{n}</td><td>{a}</td><td>{b}</td><td>{c}</td><td><span className="font-extrabold">{f}</span> <span className="ml-1 rounded-md bg-brand-tint text-brand-dark text-[10px] font-extrabold px-1.5 py-0.5">{p}</span></td></tr>); }}
+      </SortableTable>
     </MockWindow>
   );
 }
@@ -128,8 +137,9 @@ export function ReportMock() {
   return (
     <MockWindow title="Rekap absensi siswa · Oktober">
       <div className="flex flex-wrap gap-2 mb-3">{[['download', 'Excel'], ['doc', 'PDF'], ['print', 'Cetak']].map(([ic, l]) => <span key={l} className="inline-flex items-center gap-1.5 rounded-xl border-[1.5px] border-[#B9CFCC] px-3 py-1.5 text-xs font-bold"><Icon name={ic} size={14} />{l}</span>)}</div>
-      <table className="w-full text-sm"><thead><tr className="text-left text-xs text-muted"><th className="py-2">Kelas</th><th>Hadir</th><th>Sakit</th><th>Izin</th><th>Alpa</th><th>% Hadir</th></tr></thead>
-        <tbody>{rows.map(([k, h, s, i, a, p]) => <tr key={k} className="border-t border-line"><td className="py-2.5 font-bold">{k}</td><td>{h}</td><td>{s}</td><td>{i}</td><td>{a}</td><td className="w-32"><Meter percent={p} color={p < 90 ? '#C23A32' : '#0E7C7B'} value={`${p}%`} /></td></tr>)}</tbody></table>
+      <SortableTable compact rows={rows} columns={['Kelas', 'Hadir', 'Sakit', 'Izin', 'Alpa', '% Hadir'].map((label, i) => ({ key: String(i), label }))}>
+        {([k, h, s, i, a, p]) => <tr key={k} className="border-t border-line"><td className="py-2.5 font-bold">{k}</td><td>{h}</td><td>{s}</td><td>{i}</td><td>{a}</td><td className="w-32"><Meter percent={p} color={p < 90 ? '#C23A32' : '#0E7C7B'} value={`${p}%`} /></td></tr>}
+      </SortableTable>
     </MockWindow>
   );
 }

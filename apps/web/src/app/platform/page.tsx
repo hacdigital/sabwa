@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useApi } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { ErrorBox, LoadingBlock, PageHeader, StatCard } from '@/components/ui';
-import { AreaChart, BarChart, CountUp, Donut, Meter, Panel } from '@/components/charts';
+import { AreaChart, BarChart, Donut, Meter, Panel } from '@/components/charts';
 import { Icon } from '@/components/icons';
 import { SchoolActions, STATE, StateBadge, daysText, rp, type State } from '@/components/platform/parts';
 import { fmtDay } from '@/lib/format';
@@ -37,13 +37,13 @@ export default function PlatformHome() {
         </>} />
 
       {/* Sorotan */}
-      <section className="rise relative overflow-hidden rounded-[32px] text-white p-6 sm:p-8 mb-6 shadow-lift" style={{ background: 'linear-gradient(135deg,#0E7C7B 0%,#0A4F55 55%,#06363B 100%)' }}>
+      <section className="relative overflow-hidden rounded-[32px] text-white p-6 sm:p-8 mb-6 shadow-lift" style={{ background: 'linear-gradient(135deg,#0E7C7B 0%,#0A4F55 55%,#06363B 100%)' }}>
         <div className="absolute inset-0 grid-lines opacity-60" aria-hidden="true" />
-        <div className="blob absolute -top-20 -right-16 w-80 h-80 rounded-full bg-accent/30 blur-3xl" aria-hidden="true" />
+        <div className="absolute -top-20 -right-16 w-80 h-80 rounded-full bg-accent/30 blur-3xl" aria-hidden="true" />
         <div className="relative grid sm:grid-cols-[1fr_auto] gap-6 items-center">
           <div>
             <p className="text-[#CFE6E4] font-semibold">Selamat datang, Super Admin</p>
-            <p className="font-display text-3xl sm:text-5xl font-extrabold leading-tight mt-1"><CountUp value={k.active} /> <span className="text-xl sm:text-2xl font-bold text-[#CFE6E4]">dari {k.schools} sekolah aktif</span></p>
+            <p className="font-display text-3xl sm:text-5xl font-extrabold leading-tight mt-1">{k.active.toLocaleString('id-ID')} <span className="text-xl sm:text-2xl font-bold text-[#CFE6E4]">dari {k.schools} sekolah aktif</span></p>
             <div className="flex flex-wrap gap-2 mt-4">
               {k.needsAction > 0 && <span className="rounded-full bg-[#FF8B83]/25 border border-[#FF8B83]/50 px-3 py-1.5 text-sm font-bold flex items-center gap-2"><Icon name="alert" size={15} />{k.needsAction} sekolah menunggu keputusan</span>}
               {k.expiringSoon > 0 && <span className="rounded-full bg-accent/25 border border-accent/50 px-3 py-1.5 text-sm font-bold flex items-center gap-2"><Icon name="clock" size={15} />{k.expiringSoon} segera berakhir</span>}
@@ -59,14 +59,14 @@ export default function PlatformHome() {
       </section>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <StatCard label="Sekolah aktif" value={<CountUp value={k.active} />} icon="school" tone="green" hint={`${k.schools} terdaftar`} />
-        <StatCard label="Menunggu aktivasi" value={<CountUp value={k.pending} />} icon="clock" tone="blue" hint="belum dibayar/diaktifkan" />
-        <StatCard label="Segera berakhir" value={<CountUp value={k.expiringSoon} />} icon="alert" tone="amber" hint="sisa 30 hari atau kurang" />
-        <StatCard label="Perlu keputusan" value={<CountUp value={k.needsAction} />} icon="bell" tone="red" hint="lewat jatuh tempo" />
-        <StatCard label="Siswa aktif" value={<CountUp value={k.students} />} icon="users" tone="green" />
-        <StatCard label="Guru" value={<CountUp value={k.teachers} />} icon="user" tone="blue" />
-        <StatCard label="Kelas" value={<CountUp value={k.classes} />} icon="layers" tone="amber" />
-        <StatCard label="Akun pengguna" value={<CountUp value={k.users} />} icon="shield" tone="green" />
+        <StatCard label="Sekolah aktif" value={k.active} icon="school" tone="green" hint={`${k.schools} terdaftar`} />
+        <StatCard label="Menunggu aktivasi" value={k.pending} icon="clock" tone="blue" hint="belum dibayar/diaktifkan" />
+        <StatCard label="Segera berakhir" value={k.expiringSoon} icon="alert" tone="amber" hint="sisa 30 hari atau kurang" />
+        <StatCard label="Perlu keputusan" value={k.needsAction} icon="bell" tone="red" hint="lewat jatuh tempo" />
+        <StatCard label="Siswa aktif" value={k.students} icon="users" tone="green" />
+        <StatCard label="Guru" value={k.teachers} icon="user" tone="blue" />
+        <StatCard label="Kelas" value={k.classes} icon="layers" tone="amber" />
+        <StatCard label="Akun pengguna" value={k.users} icon="shield" tone="green" />
       </div>
 
       {/* Perlu tindakan */}

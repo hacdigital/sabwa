@@ -2,7 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from './icons';
-import { CountUp, Sparkline } from './charts';
+import { Sparkline } from './charts';
 import { STATUS_LABEL, STATUS_STYLE } from '@/lib/format';
 
 // ------------------------------------------------------------------ Toast
@@ -279,14 +279,10 @@ export function Tabs({ tabs, value, onChange }: { tabs: { key: string; label: st
   );
 }
 
-export function TableWrap({ children }: { children: ReactNode }) {
-  return <div className="overflow-x-auto -mx-1"><table className="w-full min-w-[560px]">{children}</table></div>;
-}
-
 export function Pager({ page, pageSize, total, onPage }: { page: number; pageSize: number; total: number; onPage: (p: number) => void }) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
   return (
-    <div className="flex items-center justify-between gap-3 mt-4 text-sm no-print">
+    <div className="flex flex-wrap items-center justify-between gap-3 mt-4 text-sm no-print">
       <span className="text-muted">{total} data · halaman {page} dari {pages}</span>
       <div className="flex gap-2">
         <button className="btn-ghost !min-h-[40px]" disabled={page <= 1} onClick={() => onPage(page - 1)}>Sebelumnya</button>
@@ -306,13 +302,13 @@ const TONES = {
 export function StatCard({ label, value, tone = 'green', icon, hint, spark, suffix }: { label: string; value: ReactNode; tone?: keyof typeof TONES; icon?: string; hint?: string; spark?: number[]; suffix?: string }) {
   const t = TONES[tone];
   return (
-    <div className="card card-hover !p-3.5 sm:!p-5 h-full min-w-0 relative overflow-hidden group flex flex-col">
-      <span className="absolute -right-7 -top-7 w-20 h-20 sm:w-28 sm:h-28 rounded-full opacity-[.09] transition-transform duration-500 group-hover:scale-125" style={{ background: t.line }} aria-hidden="true" />
+    <div className="card !p-3.5 sm:!p-5 h-full min-w-0 relative overflow-hidden flex flex-col">
+      <span className="absolute -right-7 -top-7 w-20 h-20 sm:w-28 sm:h-28 rounded-full opacity-[.09]" style={{ background: t.line }} aria-hidden="true" />
       <div className="flex items-start justify-between gap-2 relative">
         <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-[14px] sm:rounded-[18px] flex items-center justify-center shadow-soft shrink-0" style={{ background: t.g, color: t.fg }}><Icon name={icon ?? t.icon} size={20} /></div>
         {spark && <Sparkline values={spark} color={t.line} />}
       </div>
-      <div className="relative mt-3 sm:mt-4 font-display text-[26px] sm:text-[34px] font-extrabold tracking-tight leading-none">{typeof value === 'number' ? <CountUp value={value} suffix={suffix} /> : value}</div>
+      <div className="relative mt-3 sm:mt-4 font-display text-[26px] sm:text-[34px] font-extrabold tracking-tight leading-none">{typeof value === 'number' ? <span className="tabular-nums">{value.toLocaleString('id-ID')}{suffix}</span> : value}</div>
       <div className="relative text-xs sm:text-sm text-muted mt-1 sm:mt-1.5 leading-snug break-words">{label}</div>
       {hint && <div className="relative text-[11px] sm:text-xs font-semibold mt-auto pt-1.5 sm:pt-2 leading-snug" style={{ color: t.line }}>{hint}</div>}
     </div>

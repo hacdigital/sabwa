@@ -1,8 +1,9 @@
 'use client';
+import { SortableTable } from '@/components/sortable-table';
 import { useState } from 'react';
 import { post, patch, useApi } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { Badge, Confirm, ErrorBox, Field, LoadingBlock, Modal, PageHeader, SecretDialog, TableWrap, useToast, Empty } from '@/components/ui';
+import { Badge, Confirm, ErrorBox, Field, LoadingBlock, Modal, PageHeader, SecretDialog, useToast, Empty } from '@/components/ui';
 import { CsvImport } from '@/components/csv-import';
 
 export default function Guru() {
@@ -44,14 +45,20 @@ export default function Guru() {
       {data && (
         <div className="card">
           {data.length === 0 ? <Empty title="Belum ada guru" hint="Tambah satu per satu atau impor dari CSV." /> : (
-            <TableWrap><thead><tr><th className="th">Nama</th><th className="th">Email</th><th className="th">NIP</th><th className="th">Wali kelas</th><th className="th"></th></tr></thead>
-              <tbody>{data.map((t) => (
+            <SortableTable rows={data} actions columns={[
+              { key: 'fullName', label: 'Nama' },
+              { key: 'email', label: 'Email' },
+              { key: 'nip', label: 'NIP' },
+              { key: 'homeroomClass', label: 'Wali kelas' }
+            ]}>
+              {(t) => (
                 <tr key={t.id}><td className="td font-semibold">{t.fullName} {!t.isActive && <Badge tone="red">Nonaktif</Badge>}</td><td className="td">{t.email}</td><td className="td">{t.nip ?? '-'}</td><td className="td">{t.homeroomClass ?? '-'}</td>
                   <td className="td text-right whitespace-nowrap">{isAdmin && <div className="flex gap-3 justify-end text-sm font-bold">
                     <button className="text-brand" onClick={() => { setEdit(t); setF({ fullName: t.fullName, email: t.email, nip: t.nip ?? '', phone: t.phone ?? '' }); }}>Ubah</button>
                     <button className="text-brand" onClick={() => setConfirm({ title: 'Atur ulang kata sandi?', text: `Kata sandi ${t.fullName} diganti dengan yang sementara dan semua sesi lama berhenti.`, run: async () => { const r = await post(`/users/${t.userId}/reset-password`); setSecret([{ label: 'Email', value: t.email }, { label: 'Kata sandi sementara', value: r.temporaryPassword }]); } })}>Atur ulang sandi</button>
                     <button className="text-[#8E2620]" onClick={() => setConfirm({ title: t.isActive ? 'Nonaktifkan akun?' : 'Aktifkan akun?', text: t.isActive ? `${t.fullName} tidak dapat masuk lagi. Riwayat absensi tetap tersimpan.` : `${t.fullName} dapat masuk kembali.`, danger: t.isActive, run: () => post(`/users/${t.userId}/${t.isActive ? 'deactivate' : 'activate'}`) })}>{t.isActive ? 'Nonaktifkan' : 'Aktifkan'}</button>
-                  </div>}</td></tr>))}</tbody></TableWrap>
+                  </div>}</td></tr>)}
+            </SortableTable>
           )}
         </div>
       )}
