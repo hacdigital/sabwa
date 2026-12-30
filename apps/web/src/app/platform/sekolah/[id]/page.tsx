@@ -81,7 +81,7 @@ export default function SchoolDetail() {
           </div>
           <div>
             <p className="text-sm text-muted mb-3">{state === 'MENUNGGU_AKTIVASI' ? 'Hubungi PIC, tunggu pembayaran, lalu aktifkan. Hitungan 6 bulan dimulai saat tombol ditekan.' : state === 'PERLU_KONFIRMASI' || state === 'JATUH_TEMPO' ? 'Sudah lewat jatuh tempo. Sistem tidak menonaktifkan sendiri; pilih salah satu.' : 'Tindakan masa layanan:'}</p>
-            <SchoolActions row={{ id, name: s.name, state }} onChanged={d.reload} big />
+            <SchoolActions row={{ id, name: s.name, state, serviceEnd: s.serviceEnd, waStatus: s.wa?.status }} onChanged={d.reload} big />
             {state === 'AKTIF' && <p className="text-xs text-muted mt-3">Sekolah aktif. Anda tetap bisa memperpanjang lebih awal atau menonaktifkan.</p>}
           </div>
         </div>

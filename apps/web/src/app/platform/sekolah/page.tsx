@@ -30,7 +30,7 @@ export default function SekolahPage() {
       {list.loading && !list.data ? <LoadingBlock /> : list.error ? <ErrorBox message={list.error} onRetry={list.reload} /> : rows.length === 0 ? <div className="card text-center text-muted py-10">Tidak ada sekolah yang cocok.</div> : (
         <div className="grid gap-4">
           {rows.map((r) => (
-            <article key={r.id} className="card card-hover !p-5">
+            <article key={r.id} className="card !p-5 transition duration-200 hover:shadow-lift hover:border-brand/25">
               <div className="grid lg:grid-cols-[1.4fr_1fr_1.1fr_auto] gap-4 items-center">
                 <div className="min-w-0">
                   <div className="flex items-center gap-3">

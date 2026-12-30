@@ -93,15 +93,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   const bottom = [...main, ...wali].slice(0, 4);
 
   return (
-    <div className="min-h-screen lg:flex">
-      <aside className="hidden lg:block w-[284px] shrink-0 text-white p-5 sticky top-0 self-start h-screen h-[100dvh] overflow-y-auto overflow-x-hidden overscroll-contain" style={{ background: 'linear-gradient(170deg,#0B5A5F 0%,#0A4F55 45%,#06363B 100%)' }}>
+    <div className="min-h-screen">
+      <aside className="hidden lg:block fixed inset-y-0 left-0 z-30 w-[284px] text-white p-5 h-screen h-[100dvh] overflow-y-auto overflow-x-hidden overscroll-contain isolate" style={{ background: 'linear-gradient(170deg,#0B5A5F 0%,#0A4F55 45%,#06363B 100%)' }}>
         <div className="absolute inset-0 dots pointer-events-none" aria-hidden="true" />
         <div className="blob absolute -top-24 -left-20 w-72 h-72 rounded-full bg-[#14958F]/40 blur-3xl pointer-events-none" aria-hidden="true" />
         <div className="blob absolute -bottom-28 -right-24 w-72 h-72 rounded-full bg-accent/20 blur-3xl pointer-events-none" style={{ ...v(2) }} aria-hidden="true" />
         <div className="relative h-full">{sidebar}</div>
       </aside>
 
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="min-w-0 min-h-screen flex flex-col lg:pl-[284px]">
         <header className="topbar hidden lg:flex sticky top-0 z-20 h-16 items-center justify-between px-8 backdrop-blur-xl bg-surface/60 border-b border-white">
           <div className="flex items-center gap-3 text-sm">
             <span className="live-dot w-2.5 h-2.5 rounded-full bg-accent" aria-hidden="true" />
