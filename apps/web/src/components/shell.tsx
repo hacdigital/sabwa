@@ -33,7 +33,7 @@ function SupportBanner({ school }: { school: string }) {
   const [busy, setBusy] = useState(false);
   const exit = async () => { setBusy(true); try { await post('/auth/support-exit'); location.href = '/platform/sekolah'; } catch { setBusy(false); } };
   return (
-    <div role="status" className="sticky top-0 lg:top-16 z-20 flex flex-wrap items-center justify-between gap-3 px-4 sm:px-8 py-2.5 text-sm font-bold text-accent-ink" style={{ background: 'linear-gradient(90deg,#FFC15C,#F5A524)' }}>
+    <div role="status" className="sticky top-14 lg:top-16 z-10 flex flex-wrap items-center justify-between gap-3 px-4 sm:px-8 py-2.5 text-sm font-bold text-accent-ink" style={{ background: 'linear-gradient(90deg,#FFC15C,#F5A524)' }}>
       <span className="flex items-center gap-2"><Icon name="shield" size={18} />Mode kelola sekolah: {school}. Perubahan tercatat atas nama Super Admin.</span>
       <button onClick={exit} disabled={busy} className="rounded-xl bg-surface/80 hover:bg-surface px-3 min-h-[36px] font-extrabold">{busy ? 'Keluar…' : 'Kembali ke Super Admin'}</button>
     </div>
@@ -101,8 +101,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="relative h-full">{sidebar}</div>
       </aside>
 
-      <div className="min-w-0 min-h-screen flex flex-col lg:pl-[284px]">
-        <header className="topbar hidden lg:flex sticky top-0 z-20 h-16 items-center justify-between px-8 backdrop-blur-xl bg-surface/60 border-b border-white">
+      <div className="min-w-0 min-h-screen flex flex-col pt-14 lg:pt-16 lg:pl-[284px]">
+        <header className="topbar hidden lg:flex fixed top-0 right-0 left-[284px] z-20 h-16 items-center justify-between px-8 backdrop-blur-xl bg-surface/60 border-b border-white isolate">
           <div className="flex items-center gap-3 text-sm">
             <span className="live-dot w-2.5 h-2.5 rounded-full bg-accent" aria-hidden="true" />
             <span className="font-bold">{dateText}</span>
@@ -115,7 +115,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <div className="lg:hidden sticky top-0 z-30 text-white flex items-center justify-between px-4 h-14 no-print" style={{ background: 'linear-gradient(90deg,#0A4F55,#06363B)' }}>
+        <div className="lg:hidden fixed top-0 inset-x-0 z-30 text-white flex items-center justify-between px-4 h-14 no-print isolate" style={{ background: 'linear-gradient(90deg,#0A4F55,#06363B)' }}>
           <div className="flex items-center gap-2"><Logo size={30} /><span className="font-display font-extrabold">SABWA</span></div>
           <div className="flex items-center gap-1"><ThemeToggle onDark /><button onClick={() => setOpen(true)} aria-label="Buka menu" className="w-11 h-11 rounded-xl hover:bg-white/10 flex items-center justify-center"><Icon name="menu" /></button></div>
         </div>

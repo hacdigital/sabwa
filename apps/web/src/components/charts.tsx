@@ -35,13 +35,13 @@ export function CountUp({ value, decimals = 0, suffix = '' }: { value: number; d
 // ------------------------------------------------------------------ Panel kartu grafik
 export function Panel({ title, subtitle, icon, action, className = '', children }: { title: string; subtitle?: string; icon?: string; action?: ReactNode; className?: string; children: ReactNode }) {
   return (
-    <section className={`card card-hover ${className}`}>
-      <div className="flex items-start justify-between gap-3 mb-4">
-        <div className="flex items-center gap-3 min-w-0">
+    <section className={`card card-hover min-w-0 overflow-hidden ${className}`}>
+      <div className="flex items-start justify-between gap-2 sm:gap-3 mb-4">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
           {icon && <div className="w-10 h-10 rounded-2xl bg-brand-tint text-brand-dark flex items-center justify-center shrink-0"><Icon name={icon} size={20} /></div>}
-          <div className="min-w-0"><h2 className="font-display font-extrabold text-lg leading-tight">{title}</h2>{subtitle && <p className="text-sm text-muted">{subtitle}</p>}</div>
+          <div className="min-w-0 flex-1"><h2 className="font-display font-extrabold text-base sm:text-lg leading-tight break-words">{title}</h2>{subtitle && <p className="text-xs sm:text-sm text-muted break-words">{subtitle}</p>}</div>
         </div>
-        {action}
+        {action && <div className="shrink-0">{action}</div>}
       </div>
       {children}
     </section>
@@ -113,15 +113,15 @@ export function BarChart({ data, height = 190 }: { data: { label: string; value:
   const m = useMounted();
   const max = Math.max(1, ...data.map((d) => d.value));
   return (
-    <div className="flex items-end gap-3 sm:gap-5" style={{ height: height + 44 }} role="img" aria-label={data.map((d) => `${d.label} ${d.value}`).join(', ')}>
+    <div className="flex items-end gap-2 sm:gap-5 w-full min-w-0" style={{ height: height + 44 }} role="img" aria-label={data.map((d) => `${d.label} ${d.value}`).join(', ')}>
       {data.map((d, i) => (
         <div key={d.label} className="flex-1 flex flex-col items-center justify-end h-full min-w-0 group">
-          <span className="text-sm font-extrabold tabular-nums mb-1.5 transition-transform group-hover:-translate-y-0.5">{d.value}</span>
-          <div className="w-full rounded-t-2xl relative overflow-hidden" style={{
+          <span className="text-xs sm:text-sm font-extrabold tabular-nums mb-1.5 transition-transform group-hover:-translate-y-0.5">{d.value}</span>
+          <div className="w-full rounded-t-xl sm:rounded-t-2xl relative overflow-hidden" style={{
             height: m ? `${Math.max(d.value > 0 ? 6 : 2, (d.value / max) * height)}px` : '2px', background: d.value === 0 ? 'rgb(var(--line))' : `linear-gradient(180deg, ${d.color} 0%, ${d.color}CC 100%)`,
             transition: `height 1s cubic-bezier(.2,.7,.2,1) ${i * 90}ms`,
           }}><span className="absolute inset-x-0 top-0 h-1/2 bg-white/20" /></div>
-          <span className="text-xs text-muted mt-2 truncate max-w-full">{d.label}</span>
+          <span className="text-[11px] sm:text-xs text-muted mt-2 truncate max-w-full">{d.label}</span>
         </div>
       ))}
     </div>

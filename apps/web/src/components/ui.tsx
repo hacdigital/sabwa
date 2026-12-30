@@ -86,10 +86,15 @@ export function Badge({ children, tone = 'gray' }: { children: ReactNode; tone?:
   return <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${tones[tone]}`}><span className="w-1.5 h-1.5 rounded-full" style={{ background: dots[tone] }} />{children}</span>;
 }
 
-export function StatusChip({ status }: { status: string | null }) {
-  if (!status) return <Badge>Belum diisi</Badge>;
+export function StatusChip({ status, emptyLabel = 'Belum diisi' }: { status: string | null; emptyLabel?: string }) {
+  if (!status || !STATUS_STYLE[status]) return <Badge>{status ?? emptyLabel}</Badge>;
   const s = STATUS_STYLE[status];
-  return <span className="inline-block rounded-full px-2.5 py-1 text-xs font-bold" style={{ background: s.bg, color: s.fg }}>{STATUS_LABEL[status]}</span>;
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold" style={{ background: s.bg, color: s.fg }}>
+      <span className="w-1.5 h-1.5 rounded-full" style={{ background: s.fg, opacity: 0.8 }} />
+      {STATUS_LABEL[status]}
+    </span>
+  );
 }
 
 // ------------------------------------------------------------------ Form
@@ -301,15 +306,15 @@ const TONES = {
 export function StatCard({ label, value, tone = 'green', icon, hint, spark, suffix }: { label: string; value: ReactNode; tone?: keyof typeof TONES; icon?: string; hint?: string; spark?: number[]; suffix?: string }) {
   const t = TONES[tone];
   return (
-    <div className="card card-hover !p-5 relative overflow-hidden group">
-      <span className="absolute -right-8 -top-8 w-28 h-28 rounded-full opacity-[.09] transition-transform duration-500 group-hover:scale-125" style={{ background: t.line }} aria-hidden="true" />
-      <div className="flex items-start justify-between gap-3 relative">
-        <div className="w-12 h-12 rounded-[18px] flex items-center justify-center shadow-soft" style={{ background: t.g, color: t.fg }}><Icon name={icon ?? t.icon} size={22} /></div>
+    <div className="card card-hover !p-3.5 sm:!p-5 h-full min-w-0 relative overflow-hidden group flex flex-col">
+      <span className="absolute -right-7 -top-7 w-20 h-20 sm:w-28 sm:h-28 rounded-full opacity-[.09] transition-transform duration-500 group-hover:scale-125" style={{ background: t.line }} aria-hidden="true" />
+      <div className="flex items-start justify-between gap-2 relative">
+        <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-[14px] sm:rounded-[18px] flex items-center justify-center shadow-soft shrink-0" style={{ background: t.g, color: t.fg }}><Icon name={icon ?? t.icon} size={20} /></div>
         {spark && <Sparkline values={spark} color={t.line} />}
       </div>
-      <div className="relative mt-4 font-display text-[34px] font-extrabold tracking-tight leading-none">{typeof value === 'number' ? <CountUp value={value} suffix={suffix} /> : value}</div>
-      <div className="relative text-sm text-muted mt-1.5">{label}</div>
-      {hint && <div className="relative text-xs font-semibold mt-2" style={{ color: t.line }}>{hint}</div>}
+      <div className="relative mt-3 sm:mt-4 font-display text-[26px] sm:text-[34px] font-extrabold tracking-tight leading-none">{typeof value === 'number' ? <CountUp value={value} suffix={suffix} /> : value}</div>
+      <div className="relative text-xs sm:text-sm text-muted mt-1 sm:mt-1.5 leading-snug break-words">{label}</div>
+      {hint && <div className="relative text-[11px] sm:text-xs font-semibold mt-auto pt-1.5 sm:pt-2 leading-snug" style={{ color: t.line }}>{hint}</div>}
     </div>
   );
 }
