@@ -2,13 +2,15 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
-import { ApiError, api, del, patch, post, useApi } from '@/lib/api';
+import { ApiError, del, patch, post, useApi } from '@/lib/api';
 import { Badge, Confirm, ErrorBox, Field, LoadingBlock, Modal, PageHeader, SecretDialog, Tabs, useToast } from '@/components/ui';
 import { Panel } from '@/components/charts';
+import { FormDrawer, FormSection } from '@/components/form-drawer';
 import { Icon } from '@/components/icons';
 import { SchoolActions, ServiceMeter, Stat, StateBadge, rp, type State } from '@/components/platform/parts';
 import { fmtDateTime, fmtDay } from '@/lib/format';
 import { StudentsTab } from '@/components/platform/students-tab';
+import { SchoolProfileDrawer } from '@/components/school-drawer';
 import { WaPanel } from '@/components/platform/wa-panel';
 
 const ROLE: Record<string, string> = { ADMIN: 'Admin', KEPSEK: 'Kepala sekolah', GURU: 'Guru' };
@@ -24,7 +26,7 @@ export default function SchoolDetail() {
   const [edit, setEdit] = useState<any>(null);       // form akun (baru/ubah)
   const [pw, setPw] = useState<any>(null);           // dialog kata sandi
   const [rm, setRm] = useState<any>(null);           // hapus akun
-  const [prof, setProf] = useState<any>(null);       // ubah profil sekolah
+  const [profileOpen, setProfileOpen] = useState(false);
   const [secret, setSecret] = useState<{ label: string; value: string }[] | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -34,30 +36,29 @@ export default function SchoolDetail() {
   const s = d.data;
   const state = s.state as State;
 
-  const guard = async (fn: () => Promise<unknown>, ok?: string) => {
-    setBusy(true);
-    try { const r = await fn(); if (ok) toast(ok); d.reload(); return r; }
-    catch (e) { toast(e instanceof ApiError ? e.message : 'Gagal menyimpan', 'error'); return undefined; }
-    finally { setBusy(false); }
-  };
-
   const enter = async () => { setBusy(true); try { await post(`/auth/support/${id}`); location.href = '/dashboard'; } catch (e) { toast(e instanceof ApiError ? e.message : 'Gagal', 'error'); setBusy(false); } };
 
   const saveUser = async () => {
-    const f = edit;
-    const r: any = await guard(() => f.id
+    const f = { ...edit, fullName: edit.fullName.trim(), email: edit.email.trim() };
+    const r = await (f.id
       ? patch(`/platform/users/${f.id}`, { fullName: f.fullName, email: f.email, isActive: f.isActive, ...(f.role === 'GURU' ? { nip: f.nip ?? '' } : {}) })
-      : post(`/platform/tenants/${id}/users`, { fullName: f.fullName, email: f.email, role: f.role, nip: f.nip || undefined, password: f.password || undefined }), f.id ? 'Akun diperbarui' : undefined);
-    if (r === undefined) return;
+      : post(`/platform/tenants/${id}/users`, { fullName: f.fullName, email: f.email, role: f.role, nip: f.nip || undefined, password: f.password || undefined }));
+    d.reload();
+    if (f.id) toast('Akun diperbarui');
     setEdit(null);
     if (!f.id) { toast('Akun dibuat'); if (!f.password) setSecret([{ label: 'Email', value: r.email }, { label: 'Kata sandi sementara', value: r.password }]); }
   };
 
   const savePw = async () => {
-    const r: any = await guard(() => post(`/platform/users/${pw.id}/password`, { password: pw.password || undefined }), pw.password ? 'Kata sandi diganti' : undefined);
-    if (r === undefined) return;
-    setPw(null);
-    if (!pw.password) setSecret([{ label: 'Email', value: r.email }, { label: 'Kata sandi baru', value: r.password }]);
+    setBusy(true);
+    try {
+      const result = await post(`/platform/users/${pw.id}/password`, { password: pw.password || undefined });
+      setPw(null); d.reload();
+      if (pw.password) toast('Kata sandi diganti');
+      else setSecret([{ label: 'Email', value: result.email }, { label: 'Kata sandi baru', value: result.password }]);
+    } catch (e) {
+      setPw({ ...pw, error: e instanceof ApiError ? e.message : 'Gagal mengganti kata sandi.' });
+    } finally { setBusy(false); }
   };
 
   return (
@@ -100,7 +101,7 @@ export default function SchoolDetail() {
             </div>
             {s.plan && <p className="text-sm text-muted mt-4">Paket <b>{s.plan.name}</b>: maks. {s.plan.maxStudents} siswa dan {s.plan.maxUsers} pengguna. Super admin tidak dibatasi saat membuat akun, tetapi guru/siswa yang dibuat sekolah mengikuti batas ini.</p>}
           </Panel>
-          <Panel title="Profil sekolah" icon="building" action={<button className="btn-ghost !min-h-[38px] !px-3 !text-sm" onClick={() => setProf({ name: s.name, npsn: s.npsn ?? '', phone: s.phone ?? '', address: s.address ?? '' })}><Icon name="pencil" size={16} />Ubah</button>}>
+          <Panel title="Profil sekolah" icon="building" action={<button className="btn-ghost !min-h-[38px] !px-3 !text-sm" onClick={() => setProfileOpen(true)}><Icon name="pencil" size={16} />Ubah</button>}>
             <dl className="space-y-2.5 text-sm">
               {[['Nama', s.name], ['NPSN', s.npsn], ['Telepon', s.phone], ['Alamat', s.address], ['Zona waktu', s.timezone], ['Dibuat', fmtDateTime(s.createdAt)]].map(([k, v]) => <div key={k as string}><dt className="text-xs text-muted font-semibold">{k}</dt><dd className="font-semibold">{(v as string) || '-'}</dd></div>)}
             </dl>
@@ -162,36 +163,35 @@ export default function SchoolDetail() {
         </Panel>
       )}
 
-      {/* Modal akun */}
-      <Modal open={!!edit} title={edit?.id ? 'Ubah akun' : 'Tambah akun'} onClose={() => setEdit(null)}>
-        {edit && <div className="space-y-4">
+      {edit && <FormDrawer title={edit.id ? 'Ubah akun' : 'Tambah akun'} subtitle={s.name}
+        onClose={() => setEdit(null)} onSubmit={saveUser} validate
+        submitLabel={edit.id ? 'Simpan perubahan' : 'Simpan'}>
+        <FormSection title="Identitas pengguna" icon="user">
           {!edit.id && <Field label="Peran"><select className="input" value={edit.role} onChange={(e) => setEdit({ ...edit, role: e.target.value })}><option value="ADMIN">Admin sekolah</option><option value="KEPSEK">Kepala sekolah</option><option value="GURU">Guru</option></select></Field>}
-          <Field label="Nama lengkap"><input className="input" value={edit.fullName ?? ''} onChange={(e) => setEdit({ ...edit, fullName: e.target.value })} /></Field>
-          <Field label="Email (untuk masuk)"><input className="input" type="email" value={edit.email ?? ''} onChange={(e) => setEdit({ ...edit, email: e.target.value })} /></Field>
+          <Field label="Nama lengkap"><input className="input" required name="fullName" minLength={2} maxLength={120} value={edit.fullName ?? ''} onChange={(e) => setEdit({ ...edit, fullName: e.target.value })} /></Field>
+          <Field label="Email (untuk masuk)"><input className="input" type="email" required name="email" value={edit.email ?? ''} onChange={(e) => setEdit({ ...edit, email: e.target.value })} /></Field>
           {edit.role === 'GURU' && <Field label="NIP (opsional)"><input className="input" value={edit.nip ?? ''} onChange={(e) => setEdit({ ...edit, nip: e.target.value })} /></Field>}
+        </FormSection>
+        <FormSection title="Akses akun" icon="shield">
           {!edit.id && <Field label="Kata sandi" hint="Kosongkan agar dibuatkan sementara (pengguna wajib menggantinya saat masuk). Minimal 10 karakter, huruf dan angka."><input className="input" type="text" autoComplete="off" value={edit.password ?? ''} onChange={(e) => setEdit({ ...edit, password: e.target.value })} /></Field>}
           {edit.id && <label className="flex items-center gap-3 cursor-pointer"><input type="checkbox" className="w-5 h-5 accent-[#0E7C7B]" checked={edit.isActive} onChange={(e) => setEdit({ ...edit, isActive: e.target.checked })} /><span className="font-semibold">Akun aktif (bisa masuk)</span></label>}
-          <div className="text-right"><button className="btn-primary" disabled={busy || !edit.fullName || !edit.email} onClick={saveUser}>{busy ? 'Menyimpan…' : 'Simpan'}</button></div>
-        </div>}
-      </Modal>
+        </FormSection>
+      </FormDrawer>}
 
-      <Modal open={!!pw} title={`Kata sandi · ${pw?.name ?? ''}`} onClose={() => setPw(null)}>
+      <Modal open={!!pw} busy={busy} title={`Kata sandi · ${pw?.name ?? ''}`} onClose={() => setPw(null)}>
         {pw && <div className="space-y-4">
-          <p className="text-sm text-muted">Kata sandi yang sekarang tidak bisa dilihat. Pilih: biarkan kosong untuk membuat kata sandi sementara otomatis, atau ketik kata sandi baru sendiri.</p>
-          <Field label="Kata sandi baru" hint="Kosong = buat otomatis (pengguna wajib menggantinya)."><input className="input" type="text" autoComplete="off" value={pw.password} onChange={(e) => setPw({ ...pw, password: e.target.value })} /></Field>
+          <p className="text-sm text-muted">Masukkan kata sandi baru atau biarkan kosong untuk membuat kata sandi sementara secara otomatis.</p>
+          <Field label="Kata sandi baru" hint="Pengguna wajib mengganti kata sandi sementara saat masuk."><input className="input" type="password" autoComplete="new-password" disabled={busy} value={pw.password} onChange={(e) => setPw({ ...pw, error: null, password: e.target.value })} /></Field>
+          {pw.error && <ErrorBox message={pw.error} />}
           <div className="text-right"><button className="btn-primary" disabled={busy} onClick={savePw}>{busy ? 'Menyimpan…' : pw.password ? 'Ganti kata sandi' : 'Buat kata sandi sementara'}</button></div>
         </div>}
       </Modal>
 
       <Confirm open={!!rm} danger title="Hapus akun?" confirmLabel="Ya, hapus" text={`${rm?.fullName ?? ''} (${rm?.email ?? ''}) tidak akan bisa masuk lagi. Riwayat absensi dan nilai tetap tersimpan.`} onClose={() => setRm(null)}
-        onConfirm={async () => { await guard(() => del(`/platform/users/${rm.id}`), 'Akun dihapus'); setRm(null); }} />
+        onConfirm={async () => { await del(`/platform/users/${rm.id}`); setRm(null); d.reload(); toast('Akun dihapus'); }} />
 
-      <Modal open={!!prof} title="Ubah profil sekolah" onClose={() => setProf(null)}>
-        {prof && <div className="space-y-4">
-          {[['name', 'Nama sekolah'], ['npsn', 'NPSN'], ['phone', 'Telepon'], ['address', 'Alamat']].map(([k, l]) => <Field key={k} label={l}><input className="input" value={prof[k]} onChange={(e) => setProf({ ...prof, [k]: e.target.value })} /></Field>)}
-          <div className="text-right"><button className="btn-primary" disabled={busy || prof.name.trim().length < 3} onClick={async () => { const r = await guard(() => patch(`/platform/tenants/${id}`, prof), 'Profil diperbarui'); if (r !== undefined) setProf(null); }}>Simpan</button></div>
-        </div>}
-      </Modal>
+      {profileOpen && <SchoolProfileDrawer school={s} admins={s.users.filter((u: { role: string }) => u.role === 'ADMIN')} endpoint={`/platform/tenants/${id}`}
+        onClose={() => setProfileOpen(false)} onSaved={() => { setProfileOpen(false); d.reload(); }} />}
 
       <SecretDialog open={!!secret} title="Catat kata sandi" rows={secret ?? []} onClose={() => setSecret(null)} />
     </>

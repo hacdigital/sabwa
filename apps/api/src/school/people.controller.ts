@@ -1,55 +1,13 @@
 import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
-import { Type } from 'class-transformer';
-import { IsArray, IsBoolean, IsEmail, IsEnum, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
+import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
+import { ContactDto, ContactPatchDto, MoveDto, StudentDto, StudentPatchDto, VerifyDto } from './student.dto';
 import { Roles, TenantCtx } from '../common/decorators';
 import type { TenantUser } from '../common/types';
+import { TeacherDto, TeacherPatchDto } from './teacher.dto';
 import { PeopleService } from './people.service';
 
-class TeacherDto {
-  @IsString() @MinLength(2) @MaxLength(120) fullName: string;
-  @IsEmail() @MaxLength(200) email: string;
-  @IsOptional() @IsString() @MaxLength(30) nip?: string;
-  @IsOptional() @IsString() @MaxLength(30) phone?: string;
-}
-class TeacherPatchDto {
-  @IsOptional() @IsString() @MaxLength(120) fullName?: string;
-  @IsOptional() @IsEmail() email?: string;
-  @IsOptional() @IsString() @MaxLength(30) nip?: string;
-  @IsOptional() @IsString() @MaxLength(30) phone?: string;
-}
 class KepsekDto { @IsString() @MinLength(2) @MaxLength(120) fullName: string; @IsEmail() @MaxLength(200) email: string; }
 class ImportDto { @IsString() @MaxLength(2_000_000) csv: string; }
-export class ContactDto {
-  @IsString() @MinLength(2) @MaxLength(120) name: string;
-  @IsOptional() @IsString() @MaxLength(40) relation?: string;
-  @IsString() @MaxLength(30) phone: string;
-  @IsOptional() @IsBoolean() isPrimary?: boolean;
-}
-export class ContactPatchDto {
-  @IsOptional() @IsString() @MaxLength(120) name?: string;
-  @IsOptional() @IsString() @MaxLength(40) relation?: string;
-  @IsOptional() @IsString() @MaxLength(30) phone?: string;
-  @IsOptional() @IsBoolean() isPrimary?: boolean;
-}
-export class VerifyDto { @IsBoolean() verified: boolean; @IsBoolean() waConsent: boolean; }
-export class StudentDto {
-  @IsString() @MinLength(2) @MaxLength(150) fullName: string;
-  @IsOptional() @IsString() @MaxLength(30) nis?: string;
-  @IsOptional() @IsString() @MaxLength(30) nisn?: string;
-  @IsOptional() @IsEnum(['L', 'P']) gender?: 'L' | 'P';
-  @IsOptional() @IsInt() @Min(1990) @Max(2100) entryYear?: number;
-  @IsOptional() @IsUUID() classId?: string;
-  @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => ContactDto) contacts?: ContactDto[];
-}
-export class StudentPatchDto {
-  @IsOptional() @IsString() @MaxLength(150) fullName?: string;
-  @IsOptional() @IsString() @MaxLength(30) nis?: string;
-  @IsOptional() @IsString() @MaxLength(30) nisn?: string;
-  @IsOptional() @IsEnum(['L', 'P']) gender?: 'L' | 'P';
-  @IsOptional() @IsInt() entryYear?: number;
-  @IsOptional() @IsEnum(['AKTIF', 'LULUS', 'PINDAH', 'NONAKTIF']) status?: 'AKTIF' | 'LULUS' | 'PINDAH' | 'NONAKTIF';
-}
-export class MoveDto { @IsUUID() classId: string; }
 
 @Controller()
 export class PeopleController {

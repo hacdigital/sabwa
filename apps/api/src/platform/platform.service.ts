@@ -12,6 +12,7 @@ import { env } from '../config/env';
 import { DeliveryService } from '../notifications/delivery.service';
 import { PeopleService } from '../school/people.service';
 import { AcademicService } from '../school/academic.service';
+import type { TenantDto, TenantPatchDto } from './tenant.dto';
 import { SystemPrismaService } from '../prisma/prisma.service';
 
 const DAY = 86_400_000;
@@ -154,7 +155,7 @@ export class PlatformService {
     };
   }
 
-  async createTenant(actor: AuthUser, d: { name: string; slug: string; adminName: string; adminEmail: string; npsn?: string; address?: string; phone?: string; registrationId?: string; timezone?: string }) {
+  async createTenant(actor: AuthUser, d: TenantDto) {
     const plan = await this.sys.subscriptionPlan.findUnique({ where: { code: 'STANDARD' } });
     if (!plan) throw new BadRequestException('Paket STANDARD belum ada. Jalankan migrasi.');
     const temp = generateTempPassword();
@@ -162,7 +163,7 @@ export class PlatformService {
     const email = d.adminEmail.trim().toLowerCase();
     try {
       const r = await this.sys.$transaction(async (tx) => {
-        const tenant = await tx.tenant.create({ data: { name: d.name.trim(), slug: d.slug, npsn: d.npsn || null, address: d.address || null, phone: d.phone || null, timezone: d.timezone ?? 'Asia/Jakarta', isActive: false } });
+        const tenant = await tx.tenant.create({ data: { name: d.name.trim(), slug: d.slug, npsn: d.npsn, address: d.address, phone: d.phone, timezone: 'Asia/Jakarta', isActive: false } });
         await tx.schoolSettings.create({ data: { tenantId: tenant.id } });
         await tx.subscription.create({ data: { tenantId: tenant.id, planId: plan.id, status: 'ACTIVE' } });
         const admin = await tx.user.create({ data: { tenantId: tenant.id, email, passwordHash: hash, fullName: d.adminName.trim(), role: 'ADMIN', mustChangePassword: true } });
@@ -177,11 +178,32 @@ export class PlatformService {
     }
   }
 
-  async updateTenant(actor: AuthUser, id: string, d: { name?: string; npsn?: string; address?: string; phone?: string }) {
+  async updateTenant(actor: AuthUser, id: string, d: TenantPatchDto) {
     await this.mustTenant(id);
-    const t = await this.sys.tenant.update({ where: { id }, data: { ...(d.name ? { name: d.name.trim() } : {}), ...(d.npsn !== undefined ? { npsn: d.npsn || null } : {}), ...(d.address !== undefined ? { address: d.address || null } : {}), ...(d.phone !== undefined ? { phone: d.phone || null } : {}) } });
-    await this.audit.logSystem({ tenantId: id, actorId: actor.id, action: 'UPDATE_TENANT', entity: 'tenant', entityId: id, data: d });
-    return { id: t.id };
+    const { adminId, adminName, adminEmail, ...profile } = d;
+    const account = { fullName: adminName, email: adminEmail?.toLowerCase() };
+    const changeAdmin = adminName !== undefined || adminEmail !== undefined;
+    try {
+      await this.sys.$transaction(async (tx) => {
+        const where = { id: adminId, tenantId: id, role: 'ADMIN' as const, deletedAt: null };
+        const admin = await tx.user.findFirst({ where, select: { fullName: true, email: true } });
+        if (!admin) throw new NotFoundException('Akun admin sekolah tidak ditemukan.');
+        if ((adminName ?? admin.fullName).trim().length < 2 || !(adminEmail ?? admin.email).trim()) {
+          throw new BadRequestException('Lengkapi nama dan email admin sekolah.');
+        }
+        if (changeAdmin) {
+          await tx.user.update({ where, data: account });
+          await this.audit.log(tx, { tenantId: id, actorId: actor.id, action: 'UPDATE_USER', entity: 'user', entityId: adminId, data: account });
+        }
+        await tx.tenant.update({ where: { id }, data: profile });
+        await this.audit.log(tx, { tenantId: id, actorId: actor.id, action: 'UPDATE_TENANT', entity: 'tenant', entityId: id, data: profile });
+      });
+    } catch (e: any) {
+      if (e?.code === 'P2002') throw new ConflictException('Email admin sudah dipakai akun lain.');
+      throw e;
+    }
+    if (changeAdmin) this.guard.invalidate(adminId);
+    return { id };
   }
 
   // ------------------------------------------------------------ aktivasi, perpanjangan, nonaktif

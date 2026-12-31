@@ -27,16 +27,30 @@ export function Panel({ title, subtitle, icon, action, className = '', children 
 }
 
 // ------------------------------------------------------------------ Cincin progres
-export function Ring({ percent, size = 160, stroke = 14, color = '#F5A524', track = 'rgba(255,255,255,.18)', children }: { percent: number; size?: number; stroke?: number; color?: string; track?: string; children?: ReactNode }) {
+function ProgressArc({ percent, size, stroke, color, className }: {
+  percent: number; size: number; stroke: number; color: string; className?: string;
+}) {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const p = Math.max(0, Math.min(100, percent));
   return (
+    <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} strokeLinecap="round"
+      stroke={color} className={className} strokeDasharray={c} strokeDashoffset={c * (1 - p / 100)} />
+  );
+}
+
+export function Ring({ percent, size = 160, stroke = 14, variant = 'hero', children }: {
+  percent: number; size?: number; stroke?: number; variant?: 'hero' | 'card'; children?: ReactNode;
+}) {
+  const card = variant === 'card';
+  const r = (size - stroke) / 2;
+  return (
     <div className="relative shrink-0" style={{ width: size, height: size }}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden="true">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={track} strokeWidth={stroke} />
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round"
-          strokeDasharray={c} strokeDashoffset={c * (1 - p / 100)} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke}
+          stroke={card ? '#E3ECEA' : 'rgba(255,255,255,.18)'} className={card ? 'dark:stroke-line' : undefined} />
+        {(!card || percent > 0) && <ProgressArc percent={percent} size={size} stroke={stroke}
+          color={card ? '#0E7C7B' : '#F5A524'} className={card ? 'dark:stroke-white' : undefined} />}
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">{children}</div>
     </div>
@@ -45,7 +59,9 @@ export function Ring({ percent, size = 160, stroke = 14, color = '#F5A524', trac
 
 // ------------------------------------------------------------------ Donat
 export interface Seg { label: string; value: number; color: string }
-export function Donut({ data, size = 176, stroke = 26, center }: { data: Seg[]; size?: number; stroke?: number; center?: ReactNode }) {
+export function Donut({ data, size = 176, stroke = 26, center, darkProgress }: {
+  data: Seg[]; size?: number; stroke?: number; center?: ReactNode; darkProgress?: number;
+}) {
   const live = data.filter((s) => s.value > 0);
   const total = live.reduce((a, s) => a + s.value, 0);
   const r = (size - stroke) / 2;
@@ -62,8 +78,10 @@ export function Donut({ data, size = 176, stroke = 26, center }: { data: Seg[]; 
       <div className="relative shrink-0" style={{ width: size, height: size }}>
         <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" role="img" aria-label={data.map((s) => `${s.label} ${s.value}`).join(', ')}>
           <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} style={{ stroke: 'rgb(var(--line))' }} />
+          {darkProgress !== undefined && darkProgress > 0 && <ProgressArc percent={darkProgress} size={size} stroke={stroke}
+            color="white" className="hidden dark:block" />}
           {segs.map((s) => (
-            <circle key={s.label} cx={size / 2} cy={size / 2} r={r} fill="none" stroke={s.color} strokeWidth={stroke}
+            <circle key={s.label} className={darkProgress !== undefined ? 'dark:hidden' : undefined} cx={size / 2} cy={size / 2} r={r} fill="none" stroke={s.color} strokeWidth={stroke}
               strokeDasharray={`${s.len} ${c}`} strokeDashoffset={-s.off}><title>{`${s.label}: ${s.value}`}</title></circle>
           ))}
         </svg>

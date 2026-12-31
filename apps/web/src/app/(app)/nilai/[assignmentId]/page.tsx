@@ -1,10 +1,20 @@
 'use client';
+import { FormDrawer, FormSection } from '@/components/form-drawer';
 import { SortableTable } from '@/components/sortable-table';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { del, post, put, useApi } from '@/lib/api';
-import { Badge, Confirm, ErrorBox, Field, LoadingBlock, Modal, PageHeader, useToast } from '@/components/ui';
+import { Badge, Confirm, ErrorBox, Field, LoadingBlock, PageHeader, useToast } from '@/components/ui';
+
+function decimal(value: string) {
+  return Number(value.trim().replace(',', '.'));
+}
+
+function checkNumber(value: string, min: number, max: number) {
+  if (!/^\d+(?:[.,]\d+)?$/.test(value)) return 'Gunakan angka. Desimal boleh memakai koma atau titik.';
+  if (decimal(value) < min || decimal(value) > max) return `Masukkan angka dari ${String(min).replace('.', ',')} sampai ${max}.`;
+}
 
 export default function GradeSheet() {
   const { assignmentId } = useParams<{ assignmentId: string }>();
@@ -32,9 +42,8 @@ export default function GradeSheet() {
     } catch (e: any) { toast(e.message, 'error'); } finally { setBusy(false); }
   }
   async function addCat() {
-    setBusy(true);
-    try { await post(`/grades/assignments/${assignmentId}/categories`, { name: form.name, weight: Number(form.weight), maxScore: Number(form.maxScore) }); setNewCat(false); setForm({ name: '', weight: '', maxScore: '100' }); reload(); }
-    catch (e: any) { toast(e.message, 'error'); } finally { setBusy(false); }
+    await post(`/grades/assignments/${assignmentId}/categories`, { name: form.name.trim(), weight: decimal(form.weight), maxScore: decimal(form.maxScore) });
+    setNewCat(false); reload(); toast('Komponen penilaian ditambahkan');
   }
 
   if (loading) return <LoadingBlock />;
@@ -45,7 +54,7 @@ export default function GradeSheet() {
     <>
       <div className="no-print mb-4"><Link href="/nilai" className="text-brand font-bold">← Kembali</Link></div>
       <PageHeader title={`${data.assignment.subject} · ${data.assignment.className}`} subtitle={`Pengampu: ${data.assignment.teacher}`}
-        actions={editable ? <button className="btn-primary" onClick={() => setNewCat(true)}>Tambah komponen</button> : undefined} />
+        actions={editable ? <button className="btn-primary" onClick={() => { setForm({ name: '', weight: '', maxScore: '100' }); setNewCat(true); }}>Tambah komponen</button> : undefined} />
       <div className="mb-4"><Badge tone={data.weightsComplete ? 'green' : 'amber'}>Total bobot {data.weightsTotal}%{data.weightsComplete ? '' : ' — harus 100% agar nilai akhir terhitung'}</Badge></div>
       <div className="card">
         <SortableTable rows={data.students} columns={[
@@ -80,16 +89,20 @@ export default function GradeSheet() {
               <td className="td font-bold">{s.final ?? '-'}</td><td className="td">{s.predicate ?? '-'}</td></tr>)}
         </SortableTable>
       </div>
-      <Modal open={newCat} title="Komponen penilaian baru" onClose={() => setNewCat(false)}>
-        <div className="space-y-4">
-          <Field label="Nama komponen"><input className="input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Contoh: Ulangan Harian 1" /></Field>
-          <Field label="Bobot (%)" hint={`Sisa bobot: ${(100 - data.weightsTotal).toFixed(2)}%`}><input className="input" inputMode="decimal" value={form.weight} onChange={(e) => setForm({ ...form, weight: e.target.value })} /></Field>
-          <Field label="Nilai maksimum"><input className="input" inputMode="decimal" value={form.maxScore} onChange={(e) => setForm({ ...form, maxScore: e.target.value })} /></Field>
-          <div className="text-right"><button className="btn-primary" disabled={busy || !form.name || !form.weight} onClick={addCat}>Simpan komponen</button></div>
-        </div>
-      </Modal>
+      {newCat && <FormDrawer title="Tambah komponen penilaian" subtitle={`${data.assignment.subject} · ${data.assignment.className}`}
+        onClose={() => setNewCat(false)} onSubmit={addCat} disabled={busy}
+        validate={{
+          weight: value => checkNumber(value, 0.01, 100) ?? (data.weightsTotal + decimal(value) > 100.0001 ? 'Bobot melebihi sisa yang tersedia.' : undefined),
+          maxScore: value => checkNumber(value, 1, 1000),
+        }}>
+        <FormSection title="Komponen penilaian" icon="doc">
+          <Field label="Nama komponen"><input className="input" required name="name" maxLength={60} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Contoh: Ulangan Harian 1" /></Field>
+          <Field label="Bobot (%)" hint={`Sisa bobot: ${(100 - data.weightsTotal).toFixed(2)}%`}><input className="input" inputMode="decimal" required name="weight" value={form.weight} onChange={(e) => setForm({ ...form, weight: e.target.value })} /></Field>
+          <Field label="Nilai maksimum"><input className="input" inputMode="decimal" required name="maxScore" value={form.maxScore} onChange={(e) => setForm({ ...form, maxScore: e.target.value })} /></Field>
+        </FormSection>
+      </FormDrawer>}
       <Confirm open={!!delCat} danger title="Hapus komponen?" text={`Komponen “${delCat?.name}” beserta semua nilainya akan dihapus.`} confirmLabel="Hapus"
-        onClose={() => setDelCat(null)} onConfirm={async () => { try { await del(`/grades/categories/${delCat.id}`); setDelCat(null); reload(); } catch (e: any) { toast(e.message, 'error'); } }} />
+        onClose={() => setDelCat(null)} onConfirm={async () => { await del(`/grades/categories/${delCat.id}`); setDelCat(null); reload(); }} />
     </>
   );
 }

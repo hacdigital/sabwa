@@ -1,9 +1,10 @@
 'use client';
+import { FormDrawer, FormSection } from '@/components/form-drawer';
 import { SortableTable } from '@/components/sortable-table';
 import { useState } from 'react';
 import { post, useApi } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { Badge, Confirm, ErrorBox, Field, LoadingBlock, Modal, PageHeader, Select, useToast } from '@/components/ui';
+import { Badge, Confirm, ErrorBox, Field, LoadingBlock, PageHeader, Select, useToast } from '@/components/ui';
 import { fmtDate } from '@/lib/format';
 
 export default function WaliKelas() {
@@ -20,10 +21,15 @@ export default function WaliKelas() {
   const [busy, setBusy] = useState(false);
   const reload = () => { homerooms.reload(); suggestions.reload(); };
   const assign = async (classId: string, teacherId: string) => {
-    setBusy(true);
-    try { await post('/homerooms', { classId, teacherId }); setModal(false); reload(); toast('Wali kelas ditetapkan'); }
-    catch (e: any) { toast(e.message, 'error'); } finally { setBusy(false); }
+    await post('/homerooms', { classId, teacherId });
+    setModal(false); reload(); toast('Wali kelas ditetapkan');
   };
+  async function acceptSuggestion(classId: string, teacherId: string) {
+    setBusy(true);
+    try { await assign(classId, teacherId); }
+    catch (e: any) { toast(e.message, 'error'); }
+    finally { setBusy(false); }
+  }
   const active = homerooms.data?.filter((h) => h.active) ?? [];
   const unassigned = suggestions.data?.filter((s) => !active.some((h) => h.class.id === s.class.id)) ?? [];
   return (
@@ -49,20 +55,20 @@ export default function WaliKelas() {
           <ul className="space-y-2">{unassigned.map((s) => (
             <li key={s.class.id} className="flex flex-wrap items-center justify-between gap-3 border border-line rounded-2xl p-3">
               <div><div className="font-bold">{s.class.name}</div><div className="text-sm text-muted">{s.teacher ? `${s.teacher.name} — ${s.reason}` : s.reason}</div></div>
-              {s.teacher ? <button className="btn-ghost !min-h-[40px]" disabled={busy} onClick={() => assign(s.class.id, s.teacher.id)}>Tetapkan {s.teacher.name.split(' ')[0]}</button> : <Badge tone="amber">Pilih manual</Badge>}
+              {s.teacher ? <button className="btn-ghost !min-h-[40px]" disabled={busy} onClick={() => acceptSuggestion(s.class.id, s.teacher.id)}>Tetapkan {s.teacher.name.split(' ')[0]}</button> : <Badge tone="amber">Pilih manual</Badge>}
             </li>))}</ul>
         </div>
       )}
-      <Modal open={modal} title="Tetapkan wali kelas" onClose={() => setModal(false)}>
-        <div className="space-y-4">
+      {modal && <FormDrawer title="Tetapkan wali kelas" subtitle="Pilih guru yang akan mendampingi kelas ini."
+        onClose={() => setModal(false)} onSubmit={() => assign(f.classId, f.teacherId)} disabled={!f.classId || !f.teacherId}>
+        <FormSection title="Penugasan wali kelas" icon="users">
           <Field label="Kelas"><Select value={f.classId ?? ''} onChange={(v) => setF({ ...f, classId: v })}><option value="">Pilih…</option>{classes.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></Field>
           <Field label="Guru"><Select value={f.teacherId ?? ''} onChange={(v) => setF({ ...f, teacherId: v })}><option value="">Pilih…</option>{teachers.data?.map((t) => <option key={t.id} value={t.id}>{t.fullName}</option>)}</Select></Field>
           <p className="text-xs text-muted">Bila kelas sudah punya wali, wali lama diakhiri otomatis.</p>
-          <div className="text-right"><button className="btn-primary" disabled={busy || !f.classId || !f.teacherId} onClick={() => assign(f.classId, f.teacherId)}>Simpan</button></div>
-        </div>
-      </Modal>
+        </FormSection>
+      </FormDrawer>}
       <Confirm open={!!end} danger title="Akhiri tugas wali kelas?" text={`${end?.teacher.name} tidak lagi menjadi wali kelas ${end?.class.name}. Absensi harian lama tetap tersimpan.`} onClose={() => setEnd(null)}
-        onConfirm={async () => { try { await post(`/homerooms/${end.id}/end`); reload(); } catch (e: any) { toast(e.message, 'error'); } setEnd(null); }} />
+        onConfirm={async () => { await post(`/homerooms/${end.id}/end`); setEnd(null); reload(); }} />
     </>
   );
 }

@@ -1,8 +1,9 @@
 'use client';
 import { useState } from 'react';
-import { ApiError, patch, useApi } from '@/lib/api';
-import { ErrorBox, Field, LoadingBlock, Modal, PageHeader, Tabs, useToast } from '@/components/ui';
+import { patch, useApi } from '@/lib/api';
+import { ErrorBox, Field, LoadingBlock, PageHeader, Tabs, useToast } from '@/components/ui';
 import { Panel } from '@/components/charts';
+import { FormDrawer, FormSection } from '@/components/form-drawer';
 import { Icon } from '@/components/icons';
 import { fmtDateTime } from '@/lib/format';
 import { rp } from '@/components/platform/parts';
@@ -21,10 +22,8 @@ export default function PengaturanPage() {
   const [ed, setEd] = useState<any>(null);
 
   const save = async () => {
-    try {
-      await patch(`/platform/plans/${ed.id}`, { name: ed.name, priceIdr: +ed.priceIdr, maxStudents: +ed.maxStudents, maxUsers: +ed.maxUsers, waQuotaMonthly: +ed.waQuotaMonthly });
-      toast('Paket diperbarui'); setEd(null); plans.reload();
-    } catch (e) { toast(e instanceof ApiError ? e.message : 'Gagal', 'error'); }
+    await patch(`/platform/plans/${ed.id}`, { name: ed.name, priceIdr: +ed.priceIdr, maxStudents: +ed.maxStudents, maxUsers: +ed.maxUsers, waQuotaMonthly: +ed.waQuotaMonthly });
+    toast('Paket diperbarui'); setEd(null); plans.reload();
   };
 
   return (
@@ -58,15 +57,15 @@ export default function PengaturanPage() {
         </Panel>
       ))}
 
-      <Modal open={!!ed} title={`Ubah paket ${ed?.name ?? ''}`} onClose={() => setEd(null)}>
-        {ed && <div className="space-y-4">
+      {ed && <FormDrawer title="Ubah paket" subtitle={ed.code} onClose={() => setEd(null)}
+        onSubmit={save} disabled={!ed.name.trim()} submitLabel="Simpan perubahan">
+        <FormSection title="Paket layanan" icon="layers">
           <Field label="Nama paket"><input className="input" value={ed.name} onChange={(e) => setEd({ ...ed, name: e.target.value })} /></Field>
           <div className="grid sm:grid-cols-2 gap-4">
-            {[['priceIdr', 'Harga acuan (Rp)'], ['maxStudents', 'Maks. siswa'], ['maxUsers', 'Maks. pengguna'], ['waQuotaMonthly', 'Kuota WA / bulan']].map(([k, l]) => <Field key={k} label={l}><input className="input" type="number" min={0} inputMode="numeric" value={ed[k]} onChange={(e) => setEd({ ...ed, [k]: e.target.value })} /></Field>)}
+            {[['priceIdr', 'Harga acuan (Rp)'], ['maxStudents', 'Maks. siswa'], ['maxUsers', 'Maks. pengguna'], ['waQuotaMonthly', 'Kuota WA / bulan']].map(([k, l]) => <Field key={k} label={l}><input className="input" required type="number" min={0} inputMode="numeric" value={ed[k]} onChange={(e) => setEd({ ...ed, [k]: e.target.value })} /></Field>)}
           </div>
-          <div className="text-right"><button className="btn-primary" onClick={save}>Simpan</button></div>
-        </div>}
-      </Modal>
+        </FormSection>
+      </FormDrawer>}
     </>
   );
 }

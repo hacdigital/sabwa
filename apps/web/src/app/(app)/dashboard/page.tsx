@@ -8,7 +8,8 @@ import { Badge, Empty, ErrorBox, LoadingBlock, StatCard } from '@/components/ui'
 import { NOTIF_STATUS, STATUS_LABEL, STATUS_STYLE, fmtDateTime, longDate } from '@/lib/format';
 
 const sum = (c: Record<string, number> = {}) => Object.values(c).reduce((a, b) => a + b, 0);
-const pctOf = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
+const progress = (recorded: number, total: number) => total > 0 ? (recorded / total) * 100 : 0;
+const pctOf = (a: number, b: number) => Math.round(progress(a, b));
 const statusSegs = (c: Record<string, number>, keys: string[]) => keys.map((k) => ({ label: STATUS_LABEL[k], value: c[k] ?? 0, color: STATUS_STYLE[k].bg }));
 const greet = () => { const h = new Date().getHours(); return h < 11 ? 'Selamat pagi' : h < 15 ? 'Selamat siang' : h < 18 ? 'Selamat sore' : 'Selamat malam'; };
 const shortDate = (s: string) => s.slice(8, 10) + '/' + s.slice(5, 7);
@@ -118,7 +119,7 @@ export default function Dashboard() {
             {wali && (
               <Panel title={`Wali kelas ${wali.className}`} subtitle={`${wali.today.recorded} dari ${wali.today.expected} siswa terisi hari ini`} icon="users"
                 action={<Link href="/wali-kelas/absensi-harian" className="btn-accent !min-h-[40px] !px-4 text-sm">Isi</Link>}>
-                <Donut size={140} stroke={22} data={statusSegs(wali.today.counts, ['HADIR', 'SAKIT', 'IZIN', 'ALPA'])}
+                <Donut size={140} stroke={22} darkProgress={progress(wali.today.recorded, wali.today.expected)} data={statusSegs(wali.today.counts, ['HADIR', 'SAKIT', 'IZIN', 'ALPA'])}
                   center={<><span className="font-display text-2xl font-extrabold">{wali.today.recorded.toLocaleString('id-ID')}</span><span className="text-xs text-muted">terisi</span></>} />
               </Panel>
             )}
@@ -158,7 +159,7 @@ export default function Dashboard() {
           <AreaChart points={trend.map((t) => ({ label: shortDate(t.date), value: t.percent }))} />
         </Panel>
         <Panel title="Komposisi hari ini" subtitle="Absensi harian seluruh siswa" icon="pie">
-          <Donut data={statusSegs(st.counts, ['HADIR', 'TERLAMBAT', 'SAKIT', 'IZIN', 'ALPA'])} size={150} stroke={24}
+          <Donut data={statusSegs(st.counts, ['HADIR', 'TERLAMBAT', 'SAKIT', 'IZIN', 'ALPA'])} size={150} stroke={24} darkProgress={progress(recorded, st.expected)}
             center={<><span className="font-display text-3xl font-extrabold">{recorded.toLocaleString('id-ID')}</span><span className="text-xs text-muted">tercatat</span></>} />
         </Panel>
       </div>
@@ -171,7 +172,7 @@ export default function Dashboard() {
         <Panel title="Jam pelajaran hari ini" subtitle={`${d.lessonsToday.recorded} dari ${d.lessonsToday.scheduled} sudah diabsen`} icon="clock">
           <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5 min-w-0">
             <div className="self-center sm:self-auto shrink-0">
-              <Ring percent={pctOf(d.lessonsToday.recorded, d.lessonsToday.scheduled)} size={110} stroke={12} color="#0E7C7B" track="#E3ECEA">
+              <Ring percent={pctOf(d.lessonsToday.recorded, d.lessonsToday.scheduled)} size={110} stroke={12} variant="card">
                 <span className="font-display text-2xl font-extrabold">{pctOf(d.lessonsToday.recorded, d.lessonsToday.scheduled)}%</span>
               </Ring>
             </div>

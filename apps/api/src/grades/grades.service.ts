@@ -49,11 +49,11 @@ export class GradesService {
     if (total + weight > 100.0001) throw new BadRequestException(`Total bobot melebihi 100% (sisa ${(100 - total).toFixed(2)}%)`);
   }
 
-  async createCategory(u: TenantUser, assignmentId: string, d: { name: string; kind?: string; weight: number; maxScore?: number }) {
+  async createCategory(u: TenantUser, assignmentId: string, d: { name: string; kind?: string; weight: number; maxScore: number }) {
     return this.prisma.forTenant(u.tenantId, async (tx) => {
       await this.loadAssignment(tx, u, assignmentId, true);
       await this.assertWeightRoom(tx, assignmentId, d.weight);
-      const c = await tx.gradeCategory.create({ data: { tenantId: u.tenantId, assignmentId, name: d.name.trim(), kind: d.kind ?? 'TUGAS', weight: d.weight, maxScore: d.maxScore ?? 100 } });
+      const c = await tx.gradeCategory.create({ data: { tenantId: u.tenantId, assignmentId, name: d.name.trim(), kind: d.kind ?? 'TUGAS', weight: d.weight, maxScore: d.maxScore } });
       await this.audit.log(tx, { tenantId: u.tenantId, actorId: u.id, action: 'CREATE', entity: 'grade_category', entityId: c.id, data: d });
       return { id: c.id };
     });

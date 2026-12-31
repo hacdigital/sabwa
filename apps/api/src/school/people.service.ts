@@ -10,9 +10,22 @@ import { normalizeIdPhone } from '../common/lib/phone';
 import { PlanLimits } from '../common/plan-limits.service';
 import { TenantAccess } from '../common/tenant-access.service';
 import type { TenantUser, Tx } from '../common/types';
+import type { ContactDto, ContactPatchDto, StudentDto, StudentPatchDto } from './student.dto';
 import { PrismaService } from '../prisma/prisma.service';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+type StudentChanges = Omit<StudentPatchDto, 'classId'>;
+
+// Cek juga kolom lama yang tidak ikut dikirim pada PATCH.
+function checkStudent(data: Pick<StudentProfile, 'fullName' | 'nis' | 'nisn' | 'gender' | 'entryYear'>) {
+  if (!data.fullName?.trim() || data.fullName.trim().length < 2) throw new BadRequestException('Nama lengkap minimal 2 karakter.');
+  if (!data.nis?.trim()) throw new BadRequestException('NIS wajib diisi.');
+  if (!data.nisn?.trim()) throw new BadRequestException('NISN wajib diisi.');
+  if (data.gender !== 'L' && data.gender !== 'P') throw new BadRequestException('Pilih jenis kelamin.');
+  if (!data.entryYear || !Number.isInteger(data.entryYear) || data.entryYear < 1990 || data.entryYear > 2100) {
+    throw new BadRequestException('Tahun masuk harus antara 1990 dan 2100.');
+  }
+}
 
 @Injectable()
 export class PeopleService {
@@ -209,21 +222,23 @@ export class PeopleService {
     await tx.enrollment.create({ data: { tenantId: u.tenantId, studentId, classId, academicYearId: cls.academicYearId } });
   }
 
-  async createStudent(u: TenantUser, d: {
-    fullName: string; nis?: string; nisn?: string; gender?: 'L' | 'P'; entryYear?: number; classId?: string;
-    contacts?: { name: string; relation?: string; phone: string; isPrimary?: boolean }[];
-  }) {
+  async createStudent(u: TenantUser, d: StudentDto) {
+    checkStudent(d);
+    if (!d.classId) throw new BadRequestException('Pilih kelas siswa.');
+    if (!d.contacts?.length || d.contacts.some(c => !c.name?.trim() || !c.relation?.trim() || !c.phone?.trim())) {
+      throw new BadRequestException('Lengkapi nama, hubungan, dan nomor WhatsApp orang tua atau wali.');
+    }
     return this.prisma.forTenant(u.tenantId, async (tx) => {
       await this.limits.assertStudentQuota(tx, u.tenantId);
       const s = await tx.studentProfile.create({
-        data: { tenantId: u.tenantId, fullName: d.fullName.trim(), nis: d.nis || null, nisn: d.nisn || null, gender: d.gender, entryYear: d.entryYear },
+        data: { tenantId: u.tenantId, fullName: d.fullName.trim(), nis: d.nis.trim(), nisn: d.nisn.trim(), gender: d.gender, entryYear: d.entryYear },
       });
-      if (d.classId) await this.enroll(tx, u, s.id, d.classId);
+      await this.enroll(tx, u, s.id, d.classId);
       let first = true;
-      for (const c of d.contacts ?? []) {
+      for (const c of d.contacts) {
         const phone = normalizeIdPhone(c.phone);
         if (!phone) throw new BadRequestException(`Nomor WhatsApp tidak valid: ${c.phone}`);
-        await tx.parentContact.create({ data: { tenantId: u.tenantId, studentId: s.id, name: c.name, relation: c.relation ?? 'Orang tua', phoneE164: phone, isPrimary: c.isPrimary ?? first } });
+        await tx.parentContact.create({ data: { tenantId: u.tenantId, studentId: s.id, name: c.name.trim(), relation: c.relation.trim(), phoneE164: phone, isPrimary: c.isPrimary ?? first } });
         first = false;
       }
       await this.audit.log(tx, { tenantId: u.tenantId, actorId: u.id, action: 'CREATE', entity: 'student', entityId: s.id, data: { nis: d.nis, classId: d.classId } });
@@ -231,16 +246,51 @@ export class PeopleService {
     });
   }
 
-  async updateStudent(u: TenantUser, id: string, d: { fullName?: string; nis?: string; nisn?: string; gender?: 'L' | 'P'; entryYear?: number; status?: 'AKTIF' | 'LULUS' | 'PINDAH' | 'NONAKTIF' }) {
+  async updateStudent(u: TenantUser, id: string, d: StudentPatchDto) {
     return this.prisma.forTenant(u.tenantId, async (tx) => {
       const existing = await tx.studentProfile.findFirst({ where: { id, deletedAt: null } });
       if (!existing) throw new NotFoundException('Siswa tidak ditemukan');
-      if (d.status === 'AKTIF' && existing.status !== 'AKTIF') await this.limits.assertStudentQuota(tx, u.tenantId);
-      await tx.studentProfile.update({
-        where: { id },
-        data: { ...(d.fullName ? { fullName: d.fullName.trim() } : {}), ...(d.nis !== undefined ? { nis: d.nis || null } : {}), ...(d.nisn !== undefined ? { nisn: d.nisn || null } : {}), gender: d.gender, entryYear: d.entryYear, status: d.status },
+      if (!Object.values(d).some(value => value !== undefined)) throw new BadRequestException('Tidak ada data siswa yang dikirim.');
+      checkStudent({
+        fullName: d.fullName === undefined ? existing.fullName : d.fullName,
+        nis: d.nis === undefined ? existing.nis : d.nis,
+        nisn: d.nisn === undefined ? existing.nisn : d.nisn,
+        gender: d.gender === undefined ? existing.gender : d.gender,
+        entryYear: d.entryYear === undefined ? existing.entryYear : d.entryYear,
       });
-      await this.audit.log(tx, { tenantId: u.tenantId, actorId: u.id, action: 'UPDATE', entity: 'student', entityId: id, data: d });
+      const enrolled = await tx.enrollment.findFirst({
+        where: { studentId: id, endedAt: null, classId: d.classId }, select: { id: true },
+      });
+      if (!d.classId && !enrolled) throw new BadRequestException('Pilih kelas siswa.');
+
+      const changes: StudentChanges = {};
+      if (d.fullName !== undefined && d.fullName.trim() !== existing.fullName) changes.fullName = d.fullName.trim();
+      for (const key of ['nis', 'nisn'] as const) {
+        if (d[key] === undefined) continue;
+        const value = d[key].trim();
+        if (value === existing[key]) continue;
+        // Nomor siswa yang diarsipkan juga tetap unik di sekolah ini.
+        if (await tx.studentProfile.findFirst({ where: { id: { not: id }, [key]: value }, select: { id: true } })) {
+          throw new ConflictException(`${key.toUpperCase()} sudah digunakan siswa lain di sekolah ini.`);
+        }
+        changes[key] = value;
+      }
+      if (d.gender !== undefined && d.gender !== existing.gender) changes.gender = d.gender;
+      if (d.entryYear !== undefined && d.entryYear !== existing.entryYear) changes.entryYear = d.entryYear;
+      if (d.status !== undefined && d.status !== existing.status) {
+        if (d.status === 'AKTIF') await this.limits.assertStudentQuota(tx, u.tenantId);
+        changes.status = d.status;
+      }
+
+      const audit = { tenantId: u.tenantId, actorId: u.id, entity: 'student', entityId: id };
+      if (Object.keys(changes).length) {
+        await tx.studentProfile.update({ where: { id }, data: changes });
+        await this.audit.log(tx, { ...audit, action: 'UPDATE', data: changes });
+      }
+      if (d.classId && !enrolled) {
+        await this.enroll(tx, u, id, d.classId);
+        await this.audit.log(tx, { ...audit, action: 'MOVE_CLASS', data: { classId: d.classId } });
+      }
       return { ok: true };
     });
   }
@@ -260,17 +310,11 @@ export class PeopleService {
   }
 
   async moveStudent(u: TenantUser, id: string, classId: string) {
-    return this.prisma.forTenant(u.tenantId, async (tx) => {
-      const s = await tx.studentProfile.findFirst({ where: { id, deletedAt: null } });
-      if (!s) throw new NotFoundException('Siswa tidak ditemukan');
-      await this.enroll(tx, u, id, classId);
-      await this.audit.log(tx, { tenantId: u.tenantId, actorId: u.id, action: 'MOVE_CLASS', entity: 'student', entityId: id, data: { classId } });
-      return { ok: true };
-    });
+    return this.updateStudent(u, id, { classId });
   }
 
   // ---- Kontak orang tua/wali
-  async addContact(u: TenantUser, studentId: string, d: { name: string; relation?: string; phone: string; isPrimary?: boolean }) {
+  async addContact(u: TenantUser, studentId: string, d: ContactDto) {
     const phone = normalizeIdPhone(d.phone);
     if (!phone) throw new BadRequestException('Nomor WhatsApp tidak valid. Contoh: 081234567890');
     return this.prisma.forTenant(u.tenantId, async (tx) => {
@@ -279,13 +323,13 @@ export class PeopleService {
       const count = await tx.parentContact.count({ where: { studentId } });
       const makePrimary = d.isPrimary ?? count === 0;
       if (makePrimary) await tx.parentContact.updateMany({ where: { studentId, isPrimary: true }, data: { isPrimary: false } });
-      const c = await tx.parentContact.create({ data: { tenantId: u.tenantId, studentId, name: d.name, relation: d.relation ?? 'Orang tua', phoneE164: phone, isPrimary: makePrimary } });
+      const c = await tx.parentContact.create({ data: { tenantId: u.tenantId, studentId, name: d.name, relation: d.relation, phoneE164: phone, isPrimary: makePrimary } });
       await this.audit.log(tx, { tenantId: u.tenantId, actorId: u.id, action: 'CREATE', entity: 'parent_contact', entityId: c.id, data: { studentId } });
       return { id: c.id };
     });
   }
 
-  async updateContact(u: TenantUser, id: string, d: { name?: string; relation?: string; phone?: string; isPrimary?: boolean }) {
+  async updateContact(u: TenantUser, id: string, d: ContactPatchDto) {
     return this.prisma.forTenant(u.tenantId, async (tx) => {
       const c = await tx.parentContact.findUnique({ where: { id } });
       if (!c) throw new NotFoundException('Kontak tidak ditemukan');

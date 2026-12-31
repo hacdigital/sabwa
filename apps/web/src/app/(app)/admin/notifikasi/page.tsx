@@ -1,6 +1,7 @@
 'use client';
 import { SortableTable, useServerSort } from '@/components/sortable-table';
-import { useEffect, useState } from 'react';
+import { FormDrawer, FormSection } from '@/components/form-drawer';
+import { useState } from 'react';
 import { post, put, useApi } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { Badge, ErrorBox, Field, LoadingBlock, PageHeader, Pager, Select, Tabs, useToast, Empty } from '@/components/ui';
@@ -18,9 +19,8 @@ export default function Notifikasi() {
   const list = useApi<any>(`/notifications?status=${status}&followup=${followup}&page=${page}${order.query}`);
   const summary = useApi<any>('/notifications/summary');
   const templates = useApi<any>(isAdmin ? '/notifications/templates' : null);
-  const [bodies, setBodies] = useState<Record<string, string>>({});
-  const [phone, setPhone] = useState('');
-  useEffect(() => { if (templates.data) setBodies(Object.fromEntries(templates.data.items.map((t: any) => [t.type, t.body]))); }, [templates.data]);
+  const [draft, setDraft] = useState<{ type: string; body: string } | null>(null);
+  const [phone, setPhone] = useState<string | null>(null);
   const reload = () => { list.reload(); summary.reload(); };
   const act = async (path: string, ok: string) => { try { await post(path); toast(ok); reload(); } catch (e: any) { toast(e.message, 'error'); } };
 
@@ -59,21 +59,50 @@ export default function Notifikasi() {
         </>
       )}
 
-      {tab === 'template' && templates.data && (
+      {isAdmin && tab === 'template' && (templates.error ? <ErrorBox message={templates.error} onRetry={templates.reload} /> : !templates.data ? <LoadingBlock /> : (
         <div className="space-y-5">
-          <p className="text-sm text-muted">Variabel tersedia: {templates.data.variables.map((v: string) => <code key={v} className="mx-1 px-1.5 py-0.5 rounded bg-canvas">{`{{${v}}}`}</code>)}. Pesan wajib memuat <code>{'{{nama_siswa}}'}</code>. Untuk pesan yang dimulai sekolah, Meta mewajibkan template yang sudah disetujui; teks di sini adalah isi variabelnya.</p>
           {templates.data.items.map((t: any) => (
-            <section key={t.type} className="card"><h2 className="font-extrabold mb-2">{NOTIF_TYPE[t.type]} {t.isDefault && <Badge>Bawaan</Badge>}</h2>
-              <textarea className="input min-h-[170px]" aria-label={`Template ${NOTIF_TYPE[t.type]}`} value={bodies[t.type] ?? ''} onChange={(e) => setBodies({ ...bodies, [t.type]: e.target.value })} />
-              <div className="text-right mt-3"><button className="btn-primary" onClick={async () => { try { await put('/notifications/templates', { type: t.type, body: bodies[t.type] }); toast('Template tersimpan'); templates.reload(); } catch (e: any) { toast(e.message, 'error'); } }}>Simpan</button></div></section>))}
+            <section key={t.type} className="card">
+              <div className="flex items-center justify-between gap-3 mb-3">
+                <h2 className="font-extrabold">{NOTIF_TYPE[t.type]} {t.isDefault && <Badge>Bawaan</Badge>}</h2>
+                <button className="btn-ghost" onClick={() => setDraft({ type: t.type, body: t.body ?? '' })}>Ubah</button>
+              </div>
+              <p className="whitespace-pre-wrap break-words text-sm text-muted">{t.body}</p>
+            </section>))}
         </div>
+      ))}
+      {isAdmin && draft && templates.data && <FormDrawer title="Ubah template pesan" subtitle={NOTIF_TYPE[draft.type]}
+        onClose={() => setDraft(null)} submitLabel="Simpan perubahan" disabled={!draft.body.trim()}
+        onSubmit={async () => {
+          await put('/notifications/templates', draft);
+          setDraft(null); toast('Template tersimpan'); templates.reload();
+        }}>
+        <FormSection title="Pesan WhatsApp" icon="chat">
+          <Field label="Isi pesan" hint="Pesan wajib memuat {{nama_siswa}}.">
+            <textarea className="input min-h-[200px] py-3" value={draft.body} onChange={e => setDraft({ ...draft, body: e.target.value })} />
+          </Field>
+          <p className="text-sm text-muted">Gunakan variabel berikut untuk mengisi data secara otomatis.</p>
+          <div className="flex flex-wrap gap-2">{templates.data.variables.map((v: string) =>
+            <code key={v} className="px-2 py-1 bg-canvas rounded-lg text-sm break-all">{`{{${v}}}`}</code>)}</div>
+          <p className="text-sm text-muted">Untuk pesan yang dimulai sekolah, gunakan template yang telah disetujui Meta. Teks di atas mengisi variabel template tersebut.</p>
+        </FormSection>
+      </FormDrawer>}
+      {isAdmin && tab === 'uji' && (
+        <section className="card max-w-md"><h2 className="font-extrabold mb-1">Uji kirim</h2>
+          <p className="text-sm text-muted mb-4">Kirim pesan percobaan ke nomor Anda sebelum mengaktifkan notifikasi otomatis.</p>
+          <button className="btn-primary" onClick={() => setPhone('')}>Uji kirim WhatsApp</button>
+        </section>
       )}
-
-      {tab === 'uji' && (
-        <section className="card max-w-md"><h2 className="font-extrabold mb-1">Uji kirim</h2><p className="text-sm text-muted mb-4">Kirim pesan percobaan ke nomor Anda untuk memastikan penyedia WhatsApp bekerja. Syarat sebelum notifikasi otomatis diaktifkan.</p>
-          <Field label="Nomor WhatsApp"><input className="input" inputMode="tel" placeholder="0812…" value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
-          <button className="btn-primary mt-4" disabled={!phone} onClick={async () => { try { await post('/notifications/test', { phone }); toast('Pesan uji dikirim'); } catch (e: any) { toast(e.message, 'error'); } }}>Kirim uji</button></section>
-      )}
+      {isAdmin && phone !== null && <FormDrawer title="Uji kirim WhatsApp" subtitle="Pesan uji akan dikirim ke nomor yang Anda masukkan."
+        onClose={() => setPhone(null)} submitLabel="Kirim uji" busyLabel="Mengirim…" requireClick disabled={!phone.trim()}
+        onSubmit={async () => {
+          await post('/notifications/test', { phone });
+          setPhone(null); toast('Pesan uji dikirim');
+        }}>
+        <FormSection title="Penerima" icon="chat">
+          <Field label="Nomor WhatsApp"><input className="input" inputMode="tel" placeholder="0812…" value={phone} onChange={e => setPhone(e.target.value)} /></Field>
+        </FormSection>
+      </FormDrawer>}
     </>
   );
 }

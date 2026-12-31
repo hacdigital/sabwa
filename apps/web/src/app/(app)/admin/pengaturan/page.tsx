@@ -1,8 +1,22 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { patch, useApi } from '@/lib/api';
 import { Badge, ErrorBox, Field, LoadingBlock, PageHeader, Tabs, useToast } from '@/components/ui';
+import { FormDrawer, FormSection } from '@/components/form-drawer';
+import { SchoolProfileDrawer } from '@/components/school-drawer';
+import { Panel } from '@/components/charts';
+import { useAuth } from '@/lib/auth';
 import Link from 'next/link';
+
+const days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+const switches = [
+  ['notificationsEnabled', 'Aktifkan notifikasi otomatis', 'Hanya untuk siswa alpa dengan nomor terverifikasi dan persetujuan.'],
+  ['dailyNotifEnabled', 'Notifikasi absensi harian'],
+  ['lessonNotifEnabled', 'Notifikasi absensi mata pelajaran'],
+  ['digestMode', 'Gabungkan jadi satu ringkasan harian', 'Satu pesan per siswa per hari.'],
+  ['requireVerifiedPhone', 'Wajib nomor terverifikasi'],
+];
+
 
 export default function Pengaturan() {
   const toast = useToast();
@@ -10,27 +24,25 @@ export default function Pengaturan() {
   const settings = useApi<any>('/school/settings');
   const profile = useApi<any>('/school/profile');
   const onboarding = useApi<any>('/school/onboarding');
-  const [s, setS] = useState<any>({}); const [p, setP] = useState<any>({});
-  useEffect(() => { if (settings.data) setS(settings.data); }, [settings.data]);
-  useEffect(() => { if (profile.data) setP(profile.data); }, [profile.data]);
+  const { me, refresh } = useAuth();
+  const canEdit = me?.user.role === 'ADMIN';
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [s, setS] = useState<any>(null);
+  const data = settings.data;
+  const p = profile.data;
   const items: any[] = onboarding.data?.items ?? onboarding.data ?? [];
   const done = items.filter((i) => i.done).length;
 
-  const saveSettings = async () => {
-    try {
-      const keys = ['notificationsEnabled', 'dailyNotifEnabled', 'lessonNotifEnabled', 'digestMode', 'sendTime', 'requireVerifiedPhone', 'maxAttempts', 'editWindowHours', 'gradeMin', 'gradeMax', 'absenceAlertPercent'];
-      const days = (s.teachingDays ?? [1, 2, 3, 4, 5]) as number[];
-      await patch('/school/settings', { ...Object.fromEntries(keys.map((k) => [k, ['sendTime'].includes(k) || typeof s[k] === 'boolean' ? s[k] : Number(s[k])])), teachingDays: days });
-      toast('Pengaturan tersimpan'); settings.reload(); onboarding.reload();
-    } catch (e: any) { toast(e.message, 'error'); }
-  };
-  const saveProfile = async () => {
-    try { await patch('/school/profile', { name: p.name, npsn: p.npsn ?? '', address: p.address ?? '', phone: p.phone ?? '' }); toast('Profil tersimpan'); onboarding.reload(); }
-    catch (e: any) { toast(e.message, 'error'); }
-  };
-  const Toggle = ({ k, label, hint }: { k: string; label: string; hint?: string }) => (
-    <label className="flex items-start gap-3 py-2"><input type="checkbox" className="w-6 h-6 mt-0.5" checked={!!s[k]} onChange={(e) => setS({ ...s, [k]: e.target.checked })} /><span><span className="font-bold block">{label}</span>{hint && <span className="text-sm text-muted">{hint}</span>}</span></label>
-  );
+  async function saveSettings() {
+    const keys = ['maxAttempts', 'editWindowHours', 'gradeMin', 'gradeMax', 'absenceAlertPercent'];
+    await patch('/school/settings', {
+      ...Object.fromEntries(switches.map(([key]) => [key, s[key]])),
+      ...Object.fromEntries(keys.map(key => [key, Number(s[key])])),
+      sendTime: s.sendTime, teachingDays: s.teachingDays,
+    });
+    setS(null); toast('Pengaturan tersimpan'); settings.reload(); onboarding.reload();
+  }
+
   return (
     <>
       <PageHeader title="Pengaturan sekolah" />
@@ -43,45 +55,74 @@ export default function Pengaturan() {
           <ul className="divide-y divide-line">{items.map((i) => <li key={i.key} className="py-3 flex items-center justify-between gap-3"><div><div className="font-semibold">{i.label}</div><div className="text-sm text-muted">{i.detail}</div></div>{i.done ? <Badge tone="green">Selesai</Badge> : <Badge tone="amber">Belum</Badge>}</li>)}</ul>
           <p className="text-sm text-muted mt-4">Notifikasi otomatis baru bisa diaktifkan setelah nomor orang tua terverifikasi dan uji kirim berhasil. Lihat <Link className="text-brand font-bold" href="/admin/notifikasi">menu Notifikasi</Link>.</p></section>))}
 
-      {tab === 'profil' && (
-        <section className="card max-w-xl space-y-4">
-          <Field label="Nama sekolah"><input className="input" value={p.name ?? ''} onChange={(e) => setP({ ...p, name: e.target.value })} /></Field>
-          <Field label="NPSN"><input className="input" value={p.npsn ?? ''} onChange={(e) => setP({ ...p, npsn: e.target.value })} /></Field>
-          <Field label="Alamat"><textarea className="input min-h-[90px]" value={p.address ?? ''} onChange={(e) => setP({ ...p, address: e.target.value })} /></Field>
-          <Field label="Telepon"><input className="input" value={p.phone ?? ''} onChange={(e) => setP({ ...p, phone: e.target.value })} /></Field>
-          <div className="text-right"><button className="btn-primary" onClick={saveProfile}>Simpan profil</button></div>
-        </section>
-      )}
+      {tab === 'profil' && !profile.error && (!p ? <LoadingBlock /> : (
+        <Panel title="Profil sekolah" icon="school" className="max-w-2xl" action={canEdit &&
+          <button className="btn-ghost" onClick={() => setEditingProfile(true)}>Ubah</button>}>
+          <dl className="grid gap-4 sm:grid-cols-2">
+            {[['Nama sekolah', p.name], ['NPSN', p.npsn], ['Nomor telepon atau WhatsApp', p.phone], ['Alamat', p.address]].map(([label, value]) =>
+              <div key={label} className="min-w-0"><dt className="text-sm text-muted">{label}</dt><dd className="font-semibold break-words">{value || '—'}</dd></div>)}
+          </dl>
+        </Panel>
+      ))}
+      {canEdit && editingProfile && p && <SchoolProfileDrawer school={p} endpoint="/school/profile"
+        onClose={() => setEditingProfile(false)} onSaved={() => { setEditingProfile(false); profile.reload(); onboarding.reload(); refresh(); }} />}
 
-      {tab === 'aturan' && settings.data && (
-        <div className="space-y-6 max-w-2xl">
-          <section className="card"><h2 className="font-extrabold text-lg mb-1">Notifikasi orang tua</h2>
-            <p className="text-sm text-muted mb-2">Penyedia WhatsApp: <Badge>{settings.data.whatsappProvider}</Badge></p>
-            <Toggle k="notificationsEnabled" label="Aktifkan notifikasi otomatis" hint="Hanya untuk siswa alpa dengan nomor terverifikasi dan persetujuan." />
-            <Toggle k="dailyNotifEnabled" label="Notifikasi absensi harian" />
-            <Toggle k="lessonNotifEnabled" label="Notifikasi absensi mata pelajaran" />
-            <Toggle k="digestMode" label="Gabungkan jadi satu ringkasan harian" hint="Satu pesan per siswa per hari, bukan satu per mapel." />
-            <Toggle k="requireVerifiedPhone" label="Wajib nomor terverifikasi" />
-            <p className="text-sm text-muted bg-brand-soft rounded-xl p-3 mt-2">Jam kirim dan kalimat pesan saat ini diatur otomatis oleh sistem (pukul {s.sendTime ?? '17:00'} WIB). Pesan tidak dikirim pada hari libur: akhir pekan dan tanggal di kalender libur ditunda ke hari ajar berikutnya.</p>
-            <div className="grid sm:grid-cols-2 gap-4 mt-3"><Field label="Jam kirim (WIB)" hint="Diatur otomatis"><input type="time" className="input" value={s.sendTime ?? ''} disabled /></Field>
-              <Field label="Maks. percobaan kirim"><input type="number" min={1} max={10} className="input" value={s.maxAttempts ?? ''} onChange={(e) => setS({ ...s, maxAttempts: e.target.value })} /></Field></div></section>
-          <section className="card"><h2 className="font-extrabold text-lg mb-1">Hari ajar sekolah</h2>
-            <p className="text-sm text-muted mb-3">Pada hari yang tidak dicentang (misalnya Sabtu dan Minggu) tidak ada absensi, tidak ada jadwal pelajaran, dan tidak ada pesan ke orang tua. Libur nasional diatur di <Link className="text-brand font-bold" href="/admin/akademik">Data akademik → Kalender</Link>.</p>
-            <div className="flex flex-wrap gap-2">{[[1, 'Senin'], [2, 'Selasa'], [3, 'Rabu'], [4, 'Kamis'], [5, 'Jumat'], [6, 'Sabtu'], [7, 'Minggu']].map(([n, l]) => {
-              const cur: number[] = s.teachingDays ?? [1, 2, 3, 4, 5]; const on = cur.includes(n as number);
-              return <button key={n} type="button" aria-pressed={on} onClick={() => setS({ ...s, teachingDays: on ? cur.filter((x) => x !== n) : [...cur, n as number] })}
-                className={`min-h-[46px] px-4 rounded-xl font-bold border-[1.5px] ${on ? 'bg-brand-dark text-white border-brand-dark' : 'bg-surface text-muted border-[var(--field-border)]'}`}>{l}</button>;
-            })}</div>
-            {(s.teachingDays ?? []).length === 0 && <p className="text-sm text-[#8E2620] mt-2">Pilih minimal satu hari ajar.</p>}</section>
-          <section className="card"><h2 className="font-extrabold text-lg mb-3">Aturan akademik</h2>
-            <div className="grid sm:grid-cols-2 gap-4">
-              <Field label="Batas ubah absensi oleh guru (jam)" hint="0 = tidak boleh diubah"><input type="number" min={0} max={720} className="input" value={s.editWindowHours ?? ''} onChange={(e) => setS({ ...s, editWindowHours: e.target.value })} /></Field>
-              <Field label="Ambang peringatan ketidakhadiran (%)"><input type="number" min={1} max={100} className="input" value={s.absenceAlertPercent ?? ''} onChange={(e) => setS({ ...s, absenceAlertPercent: e.target.value })} /></Field>
-              <Field label="Nilai minimum"><input type="number" className="input" value={s.gradeMin ?? ''} onChange={(e) => setS({ ...s, gradeMin: e.target.value })} /></Field>
-              <Field label="Nilai maksimum"><input type="number" className="input" value={s.gradeMax ?? ''} onChange={(e) => setS({ ...s, gradeMax: e.target.value })} /></Field></div></section>
-          <div className="text-right"><button className="btn-primary" onClick={saveSettings}>Simpan pengaturan</button></div>
-        </div>
-      )}
+      {tab === 'aturan' && !settings.error && (!data ? <LoadingBlock /> : (
+        <Panel title="Aturan dan notifikasi" icon="gear" className="max-w-2xl" action={canEdit &&
+          <button className="btn-ghost" onClick={() => setS({ ...data, teachingDays: data.teachingDays ?? [1, 2, 3, 4, 5] })}>Ubah</button>}>
+          <dl className="divide-y divide-line text-sm">
+            {switches.map(([key, label]) => <div key={key} className="flex justify-between gap-3 py-2.5">
+              <dt>{key === 'notificationsEnabled' ? 'Notifikasi otomatis' : label}</dt>
+              <dd><Badge tone={data[key] ? 'green' : 'gray'}>{data[key] ? 'Aktif' : 'Nonaktif'}</Badge></dd>
+            </div>)}
+            {[
+              ['Penyedia WhatsApp', data.whatsappProvider], ['Jam kirim', `${data.sendTime} WIB`],
+              ['Maks. percobaan kirim', data.maxAttempts],
+              ['Hari ajar', (data.teachingDays ?? [1, 2, 3, 4, 5]).map((day: number) => days[day - 1]).join(', ')],
+              ['Batas ubah absensi', `${data.editWindowHours} jam`], ['Ambang ketidakhadiran', `${data.absenceAlertPercent}%`],
+              ['Rentang nilai', `${data.gradeMin} – ${data.gradeMax}`],
+            ].map(([label, value]) => <div key={label} className="flex flex-wrap justify-between gap-x-3 gap-y-1 py-2.5">
+              <dt>{label}</dt><dd className="font-semibold">{value}</dd>
+            </div>)}
+          </dl>
+          <p className="text-sm text-muted mt-3">Hari libur dapat diatur di <Link className="text-brand font-bold" href="/admin/akademik">Kalender akademik</Link>.</p>
+        </Panel>
+      ))}
+      {canEdit && s && <FormDrawer title="Ubah aturan dan notifikasi" subtitle={p?.name ?? 'Pengaturan sekolah'}
+        onClose={() => setS(null)} onSubmit={saveSettings} submitLabel="Simpan perubahan" disabled={!s.teachingDays.length}>
+        <FormSection title="Notifikasi orang tua" icon="bell">
+          {switches.map(([key, label, hint]) => (
+            <label key={key} className="flex items-start gap-3 text-sm">
+              <input type="checkbox" className="w-5 h-5 shrink-0 accent-brand" checked={!!s[key]} onChange={e => setS({ ...s, [key]: e.target.checked })} />
+              <span><strong>{label}</strong>{hint && <span className="block text-muted">{hint}</span>}</span>
+            </label>
+          ))}
+          <Field label="Jam kirim (WIB)" hint="Diatur otomatis. Pesan pada hari libur ditunda ke hari ajar berikutnya.">
+            <input type="time" className="input" value={s.sendTime ?? '17:00'} disabled />
+          </Field>
+          <Field label="Maks. percobaan kirim"><input type="number" required min={1} max={10} className="input" value={s.maxAttempts} onChange={e => setS({ ...s, maxAttempts: e.target.value })} /></Field>
+        </FormSection>
+        <FormSection title="Hari ajar sekolah" icon="cal">
+          <p className="text-sm text-muted">Absensi, jadwal, dan pengiriman pesan hanya berlaku pada hari ajar yang dipilih.</p>
+          <div className="flex flex-wrap gap-2">{days.map((label, i) => {
+            const n = i + 1;
+            const selected: number[] = s.teachingDays;
+            return <label key={label} className="flex items-center gap-2 rounded-xl border border-line px-3 py-2 text-sm font-semibold">
+              <input type="checkbox" className="w-5 h-5 accent-brand" checked={selected.includes(n)}
+                onChange={e => setS({ ...s, teachingDays: e.target.checked ? [...selected, n] : selected.filter(day => day !== n) })} />{label}
+            </label>;
+          })}</div>
+          {!s.teachingDays.length && <p role="alert" className="text-sm text-st-alpa">Pilih minimal satu hari ajar.</p>}
+        </FormSection>
+        <FormSection title="Aturan akademik" icon="book">
+          <Field label="Batas ubah absensi oleh guru (jam)" hint="Isi 0 untuk menonaktifkan perubahan."><input type="number" required min={0} max={720} className="input" value={s.editWindowHours} onChange={e => setS({ ...s, editWindowHours: e.target.value })} /></Field>
+          <Field label="Ambang peringatan ketidakhadiran (%)"><input type="number" required min={1} max={100} className="input" value={s.absenceAlertPercent} onChange={e => setS({ ...s, absenceAlertPercent: e.target.value })} /></Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Nilai minimum"><input type="number" required step="any" className="input" value={s.gradeMin} onChange={e => setS({ ...s, gradeMin: e.target.value })} /></Field>
+            <Field label="Nilai maksimum"><input type="number" required step="any" className="input" value={s.gradeMax} onChange={e => setS({ ...s, gradeMax: e.target.value })} /></Field>
+          </div>
+        </FormSection>
+      </FormDrawer>}
     </>
   );
 }
