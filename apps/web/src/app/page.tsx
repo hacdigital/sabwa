@@ -67,12 +67,12 @@ export default function Beranda() {
         <Wrap>
           <SectionHead title="Dari absen kertas yang berserak, jadi satu alur yang rapi" sub="Banyak sekolah masih mengandalkan buku absen, rekap manual, dan telepon satu per satu ke orang tua. Itu menyita waktu guru." />
           <div className="grid lg:grid-cols-2 gap-6">
-            <Reveal><div className="card h-full bg-[#FDF3F2]/80">
+            <Reveal><div className="card h-full bg-[#FDF3F2]/80 text-ink dark:bg-[#321F23] dark:border-st-alpa/25 dark:shadow-none">
               <p className="font-display text-xl font-extrabold text-[#8E2620] flex items-center gap-2"><Icon name="alert" size={22} />Sebelum</p>
               <ul className="mt-5 space-y-3.5">{['Buku absen tercecer atau terlambat disetor', 'Rekap bulanan dikerjakan manual, rawan salah hitung', 'Orang tua baru tahu anak bolos setelah berhari-hari', 'Nilai tersebar di banyak berkas, bobot dihitung sendiri-sendiri', 'Kepala sekolah sulit melihat gambaran kehadiran'].map((t) => (
                 <li key={t} className="flex gap-3"><span className="w-6 h-6 rounded-full bg-[#F9DCDA] text-[#8E2620] flex items-center justify-center shrink-0 mt-0.5"><Icon name="x" size={14} stroke={3} /></span>{t}</li>))}</ul>
             </div></Reveal>
-            <Reveal delay={120}><div className="card h-full bg-brand-soft/90">
+            <Reveal delay={120}><div className="card h-full bg-brand-soft/90 text-ink dark:border-brand/30 dark:shadow-none">
               <p className="font-display text-xl font-extrabold text-brand-dark flex items-center gap-2"><Icon name="sparkle" size={22} />Bersama {BRAND.name}</p>
               <ul className="mt-5"><Checklist items={['Guru mengabsen dari ponsel, tersimpan langsung', 'Rekap bulanan keluar dalam sekali klik', 'Orang tua dikabari lewat WhatsApp di hari yang sama', 'Nilai disusun per mapel dengan bobot yang diatur sekolah', 'Dasbor menampilkan tren dan kelas yang perlu perhatian']} /></ul>
             </div></Reveal>

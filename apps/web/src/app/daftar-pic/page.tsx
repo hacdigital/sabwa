@@ -23,7 +23,7 @@ export default function DaftarPic() {
                 </div>
               </div>
               <div className="card">
-                <p className="font-extrabold flex items-center gap-2"><Icon name="list" size={18} className="text-brand" />Siapkan sebelum mengisi</p>
+                <p className="font-extrabold flex items-center gap-2"><Icon name="list" size={18} className="text-brand" />Siapkan data ini sebelum mengisi</p>
                 <ul className="mt-3 space-y-2 text-sm text-muted">
                   <li>NPSN sekolah (8 angka)</li><li>Alamat lengkap dan kode pos</li><li>Nomor WhatsApp dan email PIC</li><li>Perkiraan jumlah siswa, guru, dan kelas</li>
                 </ul>
