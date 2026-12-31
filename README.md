@@ -2,6 +2,8 @@
 
 SaaS multi-sekolah untuk absensi (guru, harian, per mata pelajaran), penilaian, laporan, dan kabar otomatis ke orang tua lewat WhatsApp.
 
+[Panduan mengganti nama aplikasi di web, Excel, dan PDF](docs/GANTI-NAMA-APLIKASI.md)
+
 **Stack:** NestJS 10 + Prisma 6 (API) · Next.js 15 / React 19 / Tailwind (web, PWA) · PostgreSQL 16 dengan Row-Level Security · worker terpisah (antrean di PostgreSQL, tanpa Redis).
 
 > **Status verifikasi (jujur):** SQL/RLS dan library murni sudah diuji. Kode TypeScript API dan web **belum pernah dikompilasi atau dijalankan** (lingkungan pembuatan tidak bisa mengunduh paket npm). Langkah pertama Anda adalah `npm install && npm run build` dan memperbaiki kesalahan kompilasi kecil yang mungkin muncul. Lihat `docs/STATUS-VERIFIKASI.md`.

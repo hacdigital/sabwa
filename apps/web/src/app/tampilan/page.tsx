@@ -1,13 +1,14 @@
+import { BRAND } from '@/lib/brand';
 import { SiteShell } from '@/components/site/site-shell';
 import { PageHero, Wrap, SectionHead, ShowRow, CtaBand, FeatureCard } from '@/components/site/blocks';
 import { Reveal } from '@/components/site/reveal';
 import { Icon } from '@/components/icons';
 import { DashboardMock, AttendanceMock, WaMock, GradeMock, ReportMock, QueueMock, ScheduleMock, ImportMock, SetupMock } from '@/components/site/mocks';
 
-export const metadata = { title: 'Tampilan', description: 'Jelajahi isi aplikasi SABWA: absensi, nilai, jadwal, WhatsApp, laporan, dan pengaturan.' };
+export const metadata = { title: 'Tampilan', description: `Jelajahi isi aplikasi ${BRAND.name}: absensi, nilai, jadwal, WhatsApp, laporan, dan pengaturan.` };
 
 const DAY: [string, string, string, string][] = [
-  ['06:30', 'sun', 'Pagi', 'Guru membuka SABWA di ponsel dan memilih kelas.'],
+  ['06:30', 'sun', 'Pagi', `Guru membuka ${BRAND.name} di ponsel dan memilih kelas.`],
   ['07:15', 'cal', 'Absensi', 'Tandai semua hadir, ubah siswa yang sakit, izin, atau alpa, lalu simpan.'],
   ['10:00', 'book', 'Per mapel', 'Guru mapel mengabsen kelas yang sedang diajar.'],
   ['15:00', 'chart', 'Pantau', 'Kepala sekolah melihat dasbor kehadiran hari ini.'],
@@ -17,7 +18,7 @@ const DAY: [string, string, string, string][] = [
 export default function Tampilan() {
   return (
     <SiteShell>
-      <PageHero icon="layers" title="Semua yang ada di dalam SABWA" sub="Berikut isi aplikasi, modul demi modul. Semua tampilan di halaman ini adalah contoh dengan data rekaan, dibuat dari komponen yang sama dengan aplikasinya."
+      <PageHero icon="layers" title={`Semua yang ada di dalam ${BRAND.name}`} sub="Berikut isi aplikasi, modul demi modul. Semua tampilan di halaman ini adalah contoh dengan data rekaan, dibuat dari komponen yang sama dengan aplikasinya."
         chips={[{ icon: 'home', label: 'Dasbor', href: '#dasbor' }, { icon: 'cal', label: 'Absensi', href: '#absensi' }, { icon: 'chat', label: 'WhatsApp', href: '#whatsapp' }, { icon: 'award', label: 'Nilai', href: '#nilai' }, { icon: 'clock', label: 'Jadwal', href: '#jadwal' }, { icon: 'chart', label: 'Laporan', href: '#laporan' }, { icon: 'download', label: 'Impor', href: '#impor' }, { icon: 'gear', label: 'Pengaturan', href: '#pengaturan' }]}>
         <div className="float"><DashboardMock /></div>
       </PageHero>
@@ -43,7 +44,7 @@ export default function Tampilan() {
 
       <section className="py-16 sm:py-24 bg-surface/50">
         <Wrap>
-          <SectionHead title="Satu hari bersama SABWA" sub="Contoh alur dari pagi sampai sore." />
+          <SectionHead title={`Satu hari bersama ${BRAND.name}`} sub="Contoh alur dari pagi sampai sore." />
           <div className="relative max-w-3xl mx-auto">
             <span className="absolute left-[27px] top-3 bottom-3 w-0.5 bg-gradient-to-b from-brand to-accent" aria-hidden="true" />
             <ol className="space-y-6">{DAY.map(([t, i, h, d], n) => (

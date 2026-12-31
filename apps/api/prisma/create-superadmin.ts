@@ -11,6 +11,6 @@ const db = new PrismaClient({ datasources: { db: { url } } });
   const hash = await bcrypt.hash(password, 12);
   const ex = await db.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' } } });
   if (ex) await db.user.update({ where: { id: ex.id }, data: { passwordHash: hash, isActive: true, deletedAt: null, mustChangePassword: false, role: 'PLATFORM_ADMIN', tenantId: null } });
-  else await db.user.create({ data: { email, passwordHash: hash, fullName: 'Super Admin SABWA', role: 'PLATFORM_ADMIN', mustChangePassword: false } });
+  else await db.user.create({ data: { email, passwordHash: hash, fullName: 'Super Admin ' + (process.env.APP_NAME?.trim() || 'SABWA'), role: 'PLATFORM_ADMIN', mustChangePassword: false } });
   console.log(`Super admin siap: ${email}`);
 })().catch((e) => { console.error(e.message); process.exit(1); }).finally(() => db.$disconnect());

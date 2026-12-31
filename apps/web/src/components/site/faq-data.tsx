@@ -1,4 +1,5 @@
 'use client';
+import { BRAND } from '@/lib/brand';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { Icon } from '../icons';
@@ -9,9 +10,9 @@ export interface QA { cat: string; q: string; a: string }
 export const CATS = ['Umum', 'Absensi', 'WhatsApp', 'Data & keamanan', 'Pendaftaran'] as const;
 
 export const FAQS: QA[] = [
-  { cat: 'Umum', q: 'Apa itu SABWA?', a: 'SABWA (Sistem Absensi Berbasis WhatsApp) adalah aplikasi web untuk sekolah: absensi siswa, nilai, jadwal, laporan, dan pemberitahuan otomatis kepada orang tua melalui WhatsApp.' },
-  { cat: 'Umum', q: 'Siapa yang memakai SABWA di sekolah?', a: 'Admin sekolah mengelola data, kepala sekolah memantau dasbor dan laporan, guru mengabsen dan mengisi nilai. Orang tua tidak memerlukan akun, mereka menerima pesan WhatsApp.' },
-  { cat: 'Umum', q: 'Apakah perlu memasang aplikasi atau server?', a: 'Tidak. SABWA dibuka lewat browser di ponsel atau komputer. Yang diperlukan hanya koneksi internet.' },
+  { cat: 'Umum', q: `Apa itu ${BRAND.name}?`, a: `${BRAND.name} (${BRAND.full}) adalah aplikasi web untuk sekolah: absensi siswa, nilai, jadwal, laporan, dan pemberitahuan otomatis kepada orang tua melalui WhatsApp.` },
+  { cat: 'Umum', q: `Siapa yang memakai ${BRAND.name} di sekolah?`, a: 'Admin sekolah mengelola data, kepala sekolah memantau dasbor dan laporan, guru mengabsen dan mengisi nilai. Orang tua tidak memerlukan akun, mereka menerima pesan WhatsApp.' },
+  { cat: 'Umum', q: 'Apakah perlu memasang aplikasi atau server?', a: `Tidak. ${BRAND.name} dibuka lewat browser di ponsel atau komputer. Yang diperlukan hanya koneksi internet.` },
   { cat: 'Umum', q: 'Apakah siswa ikut memakai aplikasi?', a: 'Tidak. Siswa bersifat pasif: mereka dicatat oleh guru dan tidak mengabsen sendiri.' },
   { cat: 'Umum', q: 'Bisa dipakai di ponsel?', a: 'Bisa. Tampilan dirancang mengutamakan ponsel, terutama layar absensi yang dipakai guru.' },
   { cat: 'Absensi', q: 'Status apa saja yang tersedia?', a: 'Hadir, sakit, izin, dan alpa. Setiap status memakai warna dan tulisan agar tidak membingungkan.' },
@@ -32,7 +33,7 @@ export const FAQS: QA[] = [
   { cat: 'Pendaftaran', q: 'Apa itu PIC sekolah?', a: 'PIC (person in charge) adalah penanggung jawab dari pihak sekolah yang kami hubungi untuk menyiapkan akun dan data awal.' },
   { cat: 'Pendaftaran', q: 'Apakah mendaftar sebagai PIC mengikat sekolah?', a: 'Pendaftaran PIC adalah permintaan awal agar kami menghubungi Anda. Syarat dan ketentuan layanan akan dijelaskan oleh tim kami saat dihubungi.' },
   { cat: 'Pendaftaran', q: 'Setelah mendaftar, apa yang terjadi?', a: 'Data Anda kami tinjau, lalu PIC dihubungi lewat WhatsApp atau email untuk demo dan penyiapan akun.' },
-  { cat: 'Pendaftaran', q: 'Sekolah saya sudah terdaftar, bagaimana masuk?', a: 'Gunakan tombol kuning "Masuk Aplikasi SABWA" lalu masuk dengan akun yang diberikan sekolah Anda.' },
+  { cat: 'Pendaftaran', q: 'Sekolah saya sudah terdaftar, bagaimana masuk?', a: `Gunakan tombol kuning "Masuk Aplikasi ${BRAND.name}" lalu masuk dengan akun yang diberikan sekolah Anda.` },
   { cat: 'Pendaftaran', q: 'Saya lupa kode pendaftaran.', a: 'Hubungi kami melalui kontak yang diberikan saat Anda dihubungi, sebutkan nama sekolah dan email PIC.' },
 ];
 
@@ -77,7 +78,7 @@ export function FaqList() {
 
 export function FaqTeaser() {
   const [open, setOpen] = useState<number | null>(0);
-  const pick = FAQS.filter((x) => ['Apa itu SABWA?', 'Siapa yang memakai SABWA di sekolah?', 'Apakah siswa ikut memakai aplikasi?', 'Apakah ada syarat dari WhatsApp?', 'Apakah data sekolah saya tercampur dengan sekolah lain?'].includes(x.q));
+  const pick = FAQS.filter((x) => [`Apa itu ${BRAND.name}?`, `Siapa yang memakai ${BRAND.name} di sekolah?`, 'Apakah siswa ikut memakai aplikasi?', 'Apakah ada syarat dari WhatsApp?', 'Apakah data sekolah saya tercampur dengan sekolah lain?'].includes(x.q));
   return (
     <section className="py-16 sm:py-24 bg-surface/50">
       <Wrap>

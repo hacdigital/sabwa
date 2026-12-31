@@ -13,7 +13,7 @@ export function MockWindow({ title, children, className = '' }: { title: string;
       <div className="flex items-center gap-2 px-4 h-11 bg-[#EEF5F4] border-b border-line">
         <span className="w-3 h-3 rounded-full bg-[#F2776D]" /><span className="w-3 h-3 rounded-full bg-[#F5C14E]" /><span className="w-3 h-3 rounded-full bg-[#5CC48A]" />
         <span className="ml-3 text-xs font-bold text-muted truncate">{title}</span>
-        <span className="ml-auto text-[10px] font-bold text-muted/70">Contoh data</span>
+        <span className="ml-auto text-[10px] font-bold text-muted">Contoh data</span>
       </div>
       <div className="p-4 sm:p-5">{children}</div>
     </div>
@@ -23,7 +23,7 @@ export function MockWindow({ title, children, className = '' }: { title: string;
 export function PhoneFrame({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
     <div className={`relative mx-auto w-[280px] rounded-[42px] bg-[#0E2427] p-2.5 shadow-lift ${className}`}>
-      <div className="absolute top-4 left-1/2 -translate-x-1/2 w-20 h-5 rounded-full bg-[#0E2427] z-10" aria-hidden="true" />
+      <div className="absolute top-[17px] left-1/2 -translate-x-1/2 h-3 w-3 rounded-full bg-[#030609] ring-1 ring-white/15 z-10" aria-hidden="true" />
       <div className="rounded-[34px] overflow-hidden bg-canvas h-[540px] flex flex-col">{children}</div>
     </div>
   );
@@ -64,7 +64,7 @@ const OPTS: [string, string][] = [['HADIR', 'Hadir'], ['SAKIT', 'Sakit'], ['IZIN
 export function AttendanceMock() {
   return (
     <PhoneFrame>
-      <div className="px-4 pt-9 pb-3 text-white" style={{ background: 'linear-gradient(135deg,#0E7C7B,#0A4F55)' }}>
+      <div className="px-4 pt-8 pb-3 text-white bg-gradient-to-br from-[#0E7C7B] to-[#0A4F55] dark:from-[#0A5455] dark:to-[#103539]">
         <p className="font-display font-extrabold text-lg">Matematika · 8A</p>
         <p className="text-[11px] text-[#CFE6E4]">Jumat · 09:00–10:30</p>
         <div className="grid grid-cols-5 gap-1 mt-2.5">{[['Hadir', 21], ['Sakit', 1], ['Izin', 1], ['Alpa', 1], ['Belum', 0]].map(([l, n]) => (
@@ -77,7 +77,8 @@ export function AttendanceMock() {
             <div className="flex items-center gap-2 mb-2"><span className="w-7 h-7 rounded-full bg-brand-tint text-brand-dark text-[10px] font-extrabold flex items-center justify-center">{n.split(' ').map((x) => x[0]).slice(0, 2).join('')}</span><span className="text-[12px] font-bold">{n}</span></div>
             <div className="flex gap-1">{OPTS.map(([k, l]) => {
               const on = st === k; const s = STATUS_STYLE[k];
-              return <span key={k} className="flex-1 text-center rounded-lg py-1.5 text-[10px] font-bold" style={on ? { background: s.bg, color: s.fg } : { background: '#fff', border: '1.5px solid #B9CFCC', color: '#3E5558' }}>{l}</span>;
+              return <span key={k} className={`flex-1 text-center rounded-lg py-1.5 text-[10px] font-bold ${on ? '' : 'border-[1.5px] border-[var(--field-border)] bg-surface text-[#3E5558]'}`}
+                style={on ? { background: s.bg, color: s.fg } : undefined}>{l}</span>;
             })}</div>
           </div>
         ))}
@@ -90,23 +91,23 @@ export function AttendanceMock() {
 export function WaMock() {
   return (
     <PhoneFrame>
-      <div className="px-4 pt-9 pb-3 text-white flex items-center gap-3" style={{ background: '#075E54' }}>
+      <div className="px-4 pt-8 pb-3 bg-[#075E54] dark:bg-[#183638] text-white flex items-center gap-3">
         <span className="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center"><Icon name="school" size={18} /></span>
-        <div><p className="font-bold text-sm leading-tight">SMP Contoh Nusantara</p><p className="text-[10px] text-white/70">Akun bisnis</p></div>
+        <div><p className="font-bold text-sm leading-tight">SMP Contoh Nusantara</p><p className="text-[10px] text-white/90">Akun bisnis</p></div>
       </div>
-      <div className="flex-1 p-3 space-y-2.5 overflow-hidden" style={{ background: '#ECE5DD' }}>
-        <p className="mx-auto w-fit rounded-lg bg-surface/70 px-2.5 py-1 text-[10px] font-bold text-muted">Hari ini</p>
-        <div className="rise rounded-2xl rounded-tl-sm bg-surface p-3 shadow-sm max-w-[92%]" style={{ ['--i' as string]: 1 } as React.CSSProperties}>
+      <div className="flex-1 p-3 space-y-2.5 overflow-hidden bg-[#ECE5DD] dark:bg-canvas text-ink">
+        <p className="mx-auto w-fit rounded-lg bg-surface dark:bg-line px-2.5 py-1 text-[10px] font-bold">Hari ini</p>
+        <div className="rise rounded-2xl rounded-tl-sm bg-surface dark:bg-[#1E3337] p-3 shadow-sm max-w-[92%]" style={{ ['--i' as string]: 1 } as React.CSSProperties}>
           <p className="text-[12px] leading-snug">Yth. Orang tua/wali dari <b>Bagas Saputra</b> (kelas 8A).</p>
           <p className="text-[12px] leading-snug mt-1.5">Hari ini ananda tercatat <b>tidak hadir tanpa keterangan</b>. Mohon konfirmasi kepada wali kelas bila ada kendala.</p>
           <p className="text-[12px] leading-snug mt-1.5">Terima kasih. — SMP Contoh Nusantara</p>
-          <p className="text-[10px] text-muted text-right mt-1.5 flex items-center justify-end gap-1">17.00 <span className="text-[#34B7F1]"><Icon name="check" size={11} stroke={3} /></span></p>
+          <p className="text-[10px] text-muted text-right mt-1.5">17.00</p>
         </div>
-        <div className="rise rounded-2xl rounded-tl-sm bg-surface p-3 shadow-sm max-w-[80%]" style={{ ['--i' as string]: 3 } as React.CSSProperties}>
+        <div className="rise ml-auto rounded-2xl rounded-tr-sm bg-[#D9FDD3] dark:bg-[#005C4B] p-3 shadow-sm max-w-[80%]" style={{ ['--i' as string]: 3 } as React.CSSProperties}>
           <p className="text-[12px] leading-snug">Terima kasih, Bu. Bagas sakit demam, suratnya menyusul besok.</p>
-          <p className="text-[10px] text-muted text-right mt-1">17.12</p>
+          <p className="text-[10px] text-[#405E50] dark:text-[#C1E7DD] mt-1 flex items-center justify-end gap-1">17.12 <span className="text-[#006E94] dark:text-[#70D8FF]"><Icon name="check" size={11} stroke={3} /></span></p>
         </div>
-        <p className="mx-auto w-fit rounded-lg bg-[#FFF3C4] px-2.5 py-1 text-[10px] font-semibold text-[#6B4600] text-center">Contoh pesan dan balasan orang tua</p>
+        <p className="mx-auto w-fit rounded-lg bg-accent-soft px-2.5 py-1 text-[10px] font-semibold text-[#6B4600] text-center">Contoh pesan dan balasan orang tua</p>
       </div>
     </PhoneFrame>
   );

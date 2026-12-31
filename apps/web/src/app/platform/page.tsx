@@ -1,4 +1,5 @@
 'use client';
+import { BRAND } from '@/lib/brand';
 import Link from 'next/link';
 import { useApi } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -30,7 +31,7 @@ export default function PlatformHome() {
 
   return (
     <>
-      <PageHeader title="Pusat kendali SABWA" subtitle="Pantau semua sekolah, masa layanan, pendaftar, dan aktivitas dalam satu layar."
+      <PageHeader title={`Pusat kendali ${BRAND.name}`} subtitle="Pantau semua sekolah, masa layanan, pendaftar, dan aktivitas dalam satu layar."
         actions={<>
           <Link href="/platform/pendaftar" className="btn-ghost"><Icon name="list" size={18} />Pendaftar{k.registrationsNew > 0 ? ` (${k.registrationsNew} baru)` : ''}</Link>
           <Link href="/platform/sekolah?baru=1" className="btn-primary"><Icon name="plus" size={18} />Tambah sekolah</Link>

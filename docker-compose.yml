@@ -44,7 +44,12 @@ services:
     depends_on: { migrate: { condition: service_completed_successfully } }
 
   web:
-    build: { context: ., dockerfile: apps/web/Dockerfile }
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        APP_NAME: ${APP_NAME:-SABWA}
+        APP_FULL_NAME: ${APP_FULL_NAME:-}
     restart: unless-stopped
     environment: { API_INTERNAL_URL: "http://api:4000", NODE_ENV: production }
     depends_on: [api]

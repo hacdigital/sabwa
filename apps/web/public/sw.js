@@ -1,4 +1,4 @@
-/* Service worker SABWA.
+/* Service worker aplikasi sekolah.
  * Sengaja SANGAT terbatas: hanya menyimpan cangkang statis (ikon + halaman offline).
  * Data absensi, nilai, dan permintaan /api TIDAK PERNAH disimpan di cache. */
 const CACHE = 'eduattend-shell-v1';

@@ -1,10 +1,11 @@
+import { BRAND } from '@/lib/brand';
 import { SiteShell } from '@/components/site/site-shell';
 import { PageHero, Wrap, SectionHead, FeatureCard, CtaBand, Checklist, IconTile } from '@/components/site/blocks';
 import { Reveal } from '@/components/site/reveal';
 import { Icon } from '@/components/icons';
 import { SetupMock } from '@/components/site/mocks';
 
-export const metadata = { title: 'Keunggulan', description: 'Kendala absensi di sekolah dan bagaimana SABWA membantu mengatasinya.' };
+export const metadata = { title: 'Keunggulan', description: `Kendala absensi di sekolah dan bagaimana ${BRAND.name} membantu mengatasinya.` };
 
 const PROBLEMS: [string, string, string, string][] = [
   ['doc', 'Absen kertas tercecer', 'Buku hilang, tulisan sulit dibaca, setoran terlambat.', 'Absensi tersimpan langsung dari ponsel guru.'],
@@ -18,14 +19,14 @@ const PROBLEMS: [string, string, string, string][] = [
 export default function Keunggulan() {
   return (
     <SiteShell>
-      <PageHero icon="award" title="Masalah nyata di sekolah, dijawab satu per satu" sub="Kami mulai dari kendala yang dialami guru, admin, dan orang tua, lalu merancang SABWA agar kendala itu berkurang."
+      <PageHero icon="award" title="Masalah nyata di sekolah, dijawab satu per satu" sub={`Kami mulai dari kendala yang dialami guru, admin, dan orang tua, lalu merancang ${BRAND.name} agar kendala itu berkurang.`}
         chips={[{ icon: 'alert', label: 'Kendala', href: '#kendala' }, { icon: 'sparkle', label: 'Keunggulan', href: '#unggul' }, { icon: 'users', label: 'Per peran', href: '#peran' }, { icon: 'shield', label: 'Keamanan', href: '#aman' }, { icon: 'eye', label: 'Batasan', href: '#batasan' }]}>
         <SetupMock />
       </PageHero>
 
       <section id="kendala" className="scroll-mt-28 py-14 sm:py-20">
         <Wrap>
-          <SectionHead title="Kendala yang sering terjadi" sub="Dan bagaimana SABWA menjawabnya." />
+          <SectionHead title="Kendala yang sering terjadi" sub={`Dan bagaimana ${BRAND.name} menjawabnya.`} />
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
             {PROBLEMS.map(([i, t, p, s], n) => (
               <Reveal key={t} delay={(n % 3) * 80}><div className="card h-full card-hover">
@@ -42,7 +43,7 @@ export default function Keunggulan() {
         <Wrap>
           <SectionHead title="Sebelum dan sesudah" />
           <Reveal><div className="max-w-4xl mx-auto rounded-[28px] overflow-hidden border border-line bg-surface shadow-soft">
-            <div className="grid grid-cols-[1fr_1fr_1fr] text-sm font-extrabold bg-[#EEF5F4]"><div className="p-4">Hal</div><div className="p-4 text-[#8E2620]">Cara lama</div><div className="p-4 text-brand-dark">Dengan SABWA</div></div>
+            <div className="grid grid-cols-[1fr_1fr_1fr] text-sm font-extrabold bg-[#EEF5F4]"><div className="p-4">Hal</div><div className="p-4 text-[#8E2620]">Cara lama</div><div className="p-4 text-brand-dark">Dengan {BRAND.name}</div></div>
             {[['Mencatat absen', 'Buku / kertas', 'Ponsel, tersimpan langsung'], ['Rekap bulanan', 'Manual', 'Otomatis'], ['Kabar ke orang tua', 'Telepon satu per satu', 'WhatsApp otomatis'], ['Nilai akhir', 'Hitung sendiri', 'Otomatis berbobot'], ['Pantauan pimpinan', 'Menunggu laporan', 'Dasbor langsung']].map(([a, b, c]) => (
               <div key={a} className="grid grid-cols-3 border-t border-line text-sm"><div className="p-4 font-bold">{a}</div><div className="p-4 text-muted">{b}</div><div className="p-4 font-semibold">{c}</div></div>))}
           </div></Reveal>
@@ -51,7 +52,7 @@ export default function Keunggulan() {
 
       <section id="unggul" className="scroll-mt-28 py-14 sm:py-20">
         <Wrap>
-          <SectionHead title="Keunggulan SABWA" />
+          <SectionHead title={`Keunggulan ${BRAND.name}`} />
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
             <FeatureCard icon="zap" title="Cepat dipakai" text="Layar absensi dibuat untuk dikerjakan dalam hitungan menit." />
             <FeatureCard delay={80} tone="amber" icon="chat" title="Berbasis WhatsApp" text="Orang tua sudah memakainya setiap hari, tanpa perlu akun atau aplikasi baru." />
@@ -89,7 +90,7 @@ export default function Keunggulan() {
         <Wrap>
           <SectionHead title="Yang perlu Anda ketahui" sub="Supaya tidak ada kejutan." />
           <div className="max-w-3xl mx-auto grid gap-4">
-            {[['Perlu internet', 'SABWA berjalan di browser dan membutuhkan koneksi internet.'], ['Aturan WhatsApp berlaku', 'Pengiriman otomatis lewat WhatsApp Business mengikuti ketentuan penyedia, termasuk persetujuan templat pesan.'], ['Siswa pasif', 'Siswa dicatat oleh guru dan tidak memakai aplikasi sendiri.'], ['Bukan pengganti penilaian guru', 'Nilai akhir dihitung dari data yang diisi guru dan bobot yang ditetapkan sekolah.']].map(([t, d]) => (
+            {[['Perlu internet', `${BRAND.name} berjalan di browser dan membutuhkan koneksi internet.`], ['Aturan WhatsApp berlaku', 'Pengiriman otomatis lewat WhatsApp Business mengikuti ketentuan penyedia, termasuk persetujuan templat pesan.'], ['Siswa pasif', 'Siswa dicatat oleh guru dan tidak memakai aplikasi sendiri.'], ['Bukan pengganti penilaian guru', 'Nilai akhir dihitung dari data yang diisi guru dan bobot yang ditetapkan sekolah.']].map(([t, d]) => (
               <Reveal key={t}><div className="card flex gap-4 !p-5"><IconTile name="alert" tone="amber" size={44} /><div><p className="font-extrabold">{t}</p><p className="text-muted text-sm mt-1 leading-relaxed">{d}</p></div></div></Reveal>))}
           </div>
         </Wrap>

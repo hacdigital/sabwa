@@ -1,3 +1,4 @@
+import { BRAND } from '@/lib/brand';
 
 import type { Metadata, Viewport } from 'next';
 import type { CSSProperties } from 'react';
@@ -19,12 +20,11 @@ const fontVariables = {
 
 export const metadata: Metadata = {
   title: {
-    default: 'SABWA',
-    template: '%s · SABWA',
+    default: BRAND.name,
+    template: `%s · ${BRAND.name}`,
   },
   description:
     'Absensi dan penilaian sekolah dengan kabar otomatis ke orang tua.',
-  manifest: '/manifest.webmanifest',
   icons: {
     icon: '/icons/icon.svg',
     apple: '/icons/apple-touch-icon.png',

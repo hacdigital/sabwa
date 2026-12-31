@@ -222,7 +222,7 @@ export function PicForm() {
           <Q label="Target mulai memakai" error={err.startTarget}><Chips options={START} value={f.startTarget} onChange={(v) => set('startTarget', v)} /></Q>
           <label className="flex items-start gap-3 rounded-2xl bg-accent-soft p-4 cursor-pointer"><input type="checkbox" className="mt-1 w-5 h-5 accent-[#0E7C7B]" checked={f.wantDemo} onChange={(e) => set('wantDemo', e.target.checked)} /><span><span className="font-bold block">Saya ingin dijadwalkan demo</span><span className="text-sm text-muted">Kami tunjukkan aplikasi dengan data contoh.</span></span></label>
           {f.wantDemo && <Q label="Preferensi demo" req={false}>{txt('demoPreference', { placeholder: 'Contoh: online lewat video call, hari Selasa–Kamis' })}</Q>}
-          <Q label="Dari mana Anda mengenal SABWA?" req={false}><Chips options={SOURCES} value={f.source} onChange={(v) => set('source', v)} /></Q>
+          <Q label={`Dari mana Anda mengenal ${BRAND.name}?`} req={false}><Chips options={SOURCES} value={f.source} onChange={(v) => set('source', v)} /></Q>
           <Q label="Catatan tambahan" req={false}><textarea className="input py-3 min-h-[110px]" maxLength={1000} value={f.notes} onChange={(e) => set('notes', e.target.value)} placeholder="Kendala absensi yang ingin diselesaikan, pertanyaan, atau hal lain." /></Q>
         </>)}
 
