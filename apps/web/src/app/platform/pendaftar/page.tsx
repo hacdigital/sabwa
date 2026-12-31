@@ -1,4 +1,5 @@
 'use client';
+import { BRAND } from '@/lib/brand';
 import Link from 'next/link';
 import { useState } from 'react';
 import { ApiError, patch, useApi } from '@/lib/api';
@@ -57,7 +58,7 @@ export default function PendaftarPage() {
               <button className="mt-3 text-sm font-bold text-brand inline-flex items-center gap-1" onClick={() => setOpen(open === r.id ? null : r.id)} aria-expanded={open === r.id}>{open === r.id ? 'Sembunyikan' : 'Lihat'} data lengkap<Icon name="chevron" size={15} className={open === r.id ? 'rotate-90' : ''} /></button>
               {open === r.id && (
                 <dl className="mt-3 grid sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-2 text-sm rise">
-                  {[['Alamat', `${r.address}, ${r.district}, ${r.city}, ${r.province} ${r.postalCode}`], ['Status sekolah', `${r.ownership === 'NEGERI' ? 'Negeri' : 'Swasta'} · akreditasi ${r.accreditation}`], ['Email sekolah', r.schoolEmail], ['Situs', r.website], ['NIP PIC', r.picNip], ['No. alternatif', r.picPhoneAlt], ['Kepala sekolah', [r.principalName, r.principalPhone].filter(Boolean).join(' · ')], ['Cara absensi sekarang', r.attendanceMethod], ['WA sekolah', r.hasWaNumber], ['Orang tua pakai WA', r.parentWaEstimate], ['Fitur diminati', (r.interestedFeatures ?? []).join(', ')], ['Target mulai', r.startTarget], ['Preferensi demo', r.demoPreference], ['Mengenal SABWA dari', r.source], ['Catatan pendaftar', r.notes]].map(([k, v]) => <div key={k as string}><dt className="text-xs text-muted font-semibold">{k}</dt><dd className="font-semibold break-words">{(v as string) || '-'}</dd></div>)}
+                  {[['Alamat', `${r.address}, ${r.district}, ${r.city}, ${r.province} ${r.postalCode}`], ['Status sekolah', `${r.ownership === 'NEGERI' ? 'Negeri' : 'Swasta'} · akreditasi ${r.accreditation}`], ['Email sekolah', r.schoolEmail], ['Situs', r.website], ['NIP PIC', r.picNip], ['No. alternatif', r.picPhoneAlt], ['Kepala sekolah', [r.principalName, r.principalPhone].filter(Boolean).join(' · ')], ['Cara absensi sekarang', r.attendanceMethod], ['WA sekolah', r.hasWaNumber], ['Orang tua pakai WA', r.parentWaEstimate], ['Fitur diminati', (r.interestedFeatures ?? []).join(', ')], ['Target mulai', r.startTarget], ['Preferensi demo', r.demoPreference], [`Mengenal ${BRAND.name} dari`, r.source], ['Catatan pendaftar', r.notes]].map(([k, v]) => <div key={k as string}><dt className="text-xs text-muted font-semibold">{k}</dt><dd className="font-semibold break-words">{(v as string) || '-'}</dd></div>)}
                 </dl>
               )}
               {r.handledNote && <p className="mt-3 text-sm rounded-2xl bg-[#FFF3D6] text-[#6B4600] p-3"><b>Catatan Anda:</b> {r.handledNote}</p>}

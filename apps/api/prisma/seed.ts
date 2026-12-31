@@ -85,7 +85,7 @@ async function main() {
   const existingSuper = await db.user.findFirst({ where: { email: { equals: SUPER_EMAIL, mode: 'insensitive' } } });
   const superAdmin = existingSuper
     ? await db.user.update({ where: { id: existingSuper.id }, data: { passwordHash: superHash, isActive: true, deletedAt: null, mustChangePassword: false, role: 'PLATFORM_ADMIN', tenantId: null } })
-    : await db.user.create({ data: { email: SUPER_EMAIL, passwordHash: superHash, fullName: 'Super Admin SABWA', role: 'PLATFORM_ADMIN', mustChangePassword: false } });
+    : await db.user.create({ data: { email: SUPER_EMAIL, passwordHash: superHash, fullName: 'Super Admin ' + (process.env.APP_NAME?.trim() || 'SABWA'), role: 'PLATFORM_ADMIN', mustChangePassword: false } });
   console.log(`Super admin: ${superAdmin.email}`);
 
   if ((await db.tenant.count()) > 0) {

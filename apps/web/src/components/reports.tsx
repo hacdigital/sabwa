@@ -12,8 +12,9 @@ export function ExportBar({ base }: { base: string }) {
   return (
     <div className="flex flex-wrap gap-2 no-print">
       <a className="btn-ghost" href={`/api${base}${sep}format=xlsx`}>Unduh Excel</a>
-      <a className="btn-ghost" href={`/api${base}${sep}format=pdf`}>Unduh PDF</a>
-      <button className="btn-ghost" onClick={() => window.print()}>Cetak</button>
+      <a className="btn-ghost" href={`/api${base}${sep}format=pdf`}>Unduh PDF berwarna</a>
+      <a className="btn-ghost" href={`/api${base}${sep}format=print`} target="_blank" rel="noopener"
+        title="Buka PDF A4 dengan margin jilid 25 mm, lalu pilih ikon cetak">Cetak hitam putih</a>
     </div>
   );
 }
@@ -70,6 +71,7 @@ export function TeacherAttendanceReport() {
   const [to, setTo] = useState(todayStr());
   const qs = `from=${from}&to=${to}`;
   const { data, error, loading, reload } = useApi<any>(`/reports/attendance/teachers?${qs}`);
+  const showLate = data?.items.some((r: { terlambat: number }) => r.terlambat > 0);
   return (
     <>
       <PageHeader title="Rekap kehadiran guru" actions={<ExportBar base={`/reports/attendance/teachers?${qs}`} />} />
@@ -87,9 +89,10 @@ export function TeacherAttendanceReport() {
           { key: 'izin', label: 'Izin' },
           { key: 'alpa', label: 'Alpa' },
           { key: 'dinas', label: 'Dinas' },
+          ...(showLate ? [{ key: 'terlambat', label: 'Terlambat' }] : []),
           { key: 'percent', label: '% Hadir' }
         ]}>
-          {(r: any) => <tr key={r.teacherId}><td className="td font-semibold">{r.name}</td><td className="td">{r.hadir}</td><td className="td">{r.sakit}</td><td className="td">{r.izin}</td><td className="td">{r.alpa}</td><td className="td">{r.dinas}</td><td className="td font-bold">{r.percent ?? '-'}{r.percent != null && '%'}</td></tr>}
+          {(r: any) => <tr key={r.teacherId}><td className="td font-semibold">{r.name}</td><td className="td">{r.hadir}</td><td className="td">{r.sakit}</td><td className="td">{r.izin}</td><td className="td">{r.alpa}</td><td className="td">{r.dinas}</td>{showLate && <td className="td">{r.terlambat}</td>}<td className="td font-bold">{r.percent ?? '-'}{r.percent != null && '%'}</td></tr>}
         </SortableTable>
       )}</div>}
     </>
@@ -106,13 +109,13 @@ export function GradeRecapReport() {
       <div className="card mb-5 max-w-sm no-print"><Field label="Kelas"><Select value={classId} onChange={setClassId}><option value="">Pilih kelas…</option>{classes.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></Field></div>
       {classId && (error ? <ErrorBox message={error} onRetry={reload} /> : !data || loading ? <LoadingBlock /> : (
         <div className="card"><p className="text-sm text-muted mb-3">{data.semester}. Nilai akhir hanya terisi bila bobot komponen mapel tepat 100%.</p>
-        <SortableTable rows={data.items} columns={[
-          { key: 'name', label: 'Nama' },
-          ...data.subjects.map((subject: string) => ({ key: `subject:${subject}`, label: subject, value: (row: any) => row.finals[subject] })),
-          { key: 'average', label: 'Rata-rata' }
-        ]}>
-          {(r: any) => <tr key={r.studentId ?? r.nis}><td className="td font-semibold">{r.name}</td>{data.subjects.map((s: string) => <td key={s} className="td">{r.finals[s] ?? '-'}</td>)}<td className="td font-bold">{r.average ?? '-'}</td></tr>}
-        </SortableTable></div>
+          <SortableTable rows={data.items} columns={[
+            { key: 'name', label: 'Nama' },
+            ...data.subjects.map((subject: string) => ({ key: `subject:${subject}`, label: subject, value: (row: any) => row.finals[subject] })),
+            { key: 'average', label: 'Rata-rata' }
+          ]}>
+            {(r: any) => <tr key={r.studentId ?? r.nis}><td className="td font-semibold">{r.name}</td>{data.subjects.map((s: string) => <td key={s} className="td">{r.finals[s] ?? '-'}</td>)}<td className="td font-bold">{r.average ?? '-'}</td></tr>}
+          </SortableTable></div>
       ))}
     </>
   );

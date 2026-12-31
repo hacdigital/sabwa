@@ -1,9 +1,10 @@
+import { BRAND } from '@/lib/brand';
 import { SiteShell } from '@/components/site/site-shell';
 import { Wrap, IconTile, Checklist } from '@/components/site/blocks';
 import { PicForm } from '@/components/site/pic-form';
 import { Icon } from '@/components/icons';
 
-export const metadata = { title: 'Daftar PIC Sekolah', description: 'Daftarkan penanggung jawab (PIC) sekolah Anda untuk mencoba SABWA.' };
+export const metadata = { title: 'Daftar PIC Sekolah', description: `Daftarkan penanggung jawab (PIC) sekolah Anda untuk mencoba ${BRAND.name}.` };
 
 export default function DaftarPic() {
   return (
@@ -30,7 +31,7 @@ export default function DaftarPic() {
               </div>
               <div className="card bg-accent-soft/80">
                 <p className="font-extrabold flex items-center gap-2"><Icon name="zap" size={18} />Sudah terdaftar?</p>
-                <p className="text-sm text-muted mt-2">Gunakan tombol kuning <b>Masuk Aplikasi SABWA</b> di bagian atas halaman.</p>
+                <p className="text-sm text-muted mt-2">Gunakan tombol kuning <b>Masuk Aplikasi {BRAND.name}</b> di bagian atas halaman.</p>
               </div>
             </aside>
             <PicForm />

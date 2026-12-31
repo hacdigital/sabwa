@@ -1,4 +1,5 @@
 'use client';
+import { BRAND } from '@/lib/brand';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { post } from '@/lib/api';
@@ -32,7 +33,7 @@ export default function LoginPage() {
     { k: 'Wali kelas', ic: 'users', t: 'Absensi harian kelas', d: 'Rekap harian kelas Anda dan pantau siswa yang sering tidak hadir.' },
     { k: 'Kepala sekolah', ic: 'chart', t: 'Pantau seluruh sekolah', d: 'Ringkasan kehadiran dan nilai per kelas tanpa mengubah data.' },
     { k: 'Admin', ic: 'gear', t: 'Kelola data & jadwal', d: 'Atur siswa, guru, hari ajar, kalender libur, dan koreksi absensi.' },
-    { k: 'Pengelola', ic: 'shield', t: 'Pengelola SABWA', d: 'Mengaktifkan sekolah dan mengelola layanan.' },
+    { k: 'Pengelola', ic: 'shield', t: `Pengelola ${BRAND.name}`, d: 'Mengaktifkan sekolah dan mengelola layanan.' },
   ];
   const R = ROLES[role];
 
@@ -44,7 +45,7 @@ export default function LoginPage() {
         <div className="blob absolute bottom-[-140px] right-[-80px] w-[460px] h-[460px] rounded-full bg-accent/25 blur-3xl" style={{ ...v(2) }} aria-hidden="true" />
 
         <div className="relative flex items-center gap-3 rise" style={{ ...v(0) }}>
-          <Logo size={48} /><span className="font-display text-2xl font-extrabold">SABWA</span>
+          <Logo size={48} /><span className="font-display text-2xl font-extrabold">{BRAND.name}</span>
         </div>
 
         <div className="relative max-w-xl rise" style={{ ...v(1) }}>
@@ -79,7 +80,7 @@ export default function LoginPage() {
         <div className="absolute top-4 right-4 z-10"><ThemeToggle /></div>
         <div className="blob absolute -top-20 -right-24 w-72 h-72 rounded-full bg-brand-tint blur-3xl" aria-hidden="true" />
         <form onSubmit={submit} className="rise relative w-full max-w-sm card !p-8 shadow-lift" aria-labelledby="t" style={{ ...v(1) }}>
-          <div className="lg:hidden flex items-center gap-2 mb-6"><Logo size={36} /><span className="font-display text-xl font-extrabold">SABWA</span></div>
+          <div className="lg:hidden flex items-center gap-2 mb-6"><Logo size={36} /><span className="font-display text-xl font-extrabold">{BRAND.name}</span></div>
           <h1 id="t" className="font-display text-3xl font-extrabold">Masuk</h1>
           <p className="text-muted mt-1 mb-7">Satu pintu masuk untuk semua peran: guru, wali kelas, kepala sekolah, dan admin. Gunakan akun dari sekolah Anda.</p>
 

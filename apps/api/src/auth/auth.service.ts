@@ -1,3 +1,4 @@
+import { env } from '../config/env';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
@@ -39,8 +40,8 @@ export class AuthService {
       if (!t?.isActive) {
         const everActive = (await this.sys.servicePeriod.count({ where: { tenantId: u.tenantId } })) > 0;
         throw new ForbiddenException(everActive
-          ? 'Layanan sekolah Anda sedang dinonaktifkan. Hubungi pengelola SABWA.'
-          : 'Akun sekolah Anda belum diaktifkan. Pengelola SABWA akan mengaktifkannya setelah pembayaran dikonfirmasi.');
+          ? `Layanan sekolah Anda sedang dinonaktifkan. Hubungi pengelola ${env.appName}.`
+          : `Akun sekolah Anda belum diaktifkan. Pengelola ${env.appName} akan mengaktifkannya setelah pembayaran dikonfirmasi.`);
       }
     }
     await this.sys.user.update({ where: { id: u.id }, data: { lastLoginAt: new Date() } });

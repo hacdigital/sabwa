@@ -123,7 +123,7 @@ export class DeliveryService {
       }
       return { kind: 'cancel', reason: 'Tidak ada hari ajar dalam 30 hari ke depan' };
     }
-    if (env.wa.provider === 'meta' && tenant.waStatus !== 'CONNECTED') return { kind: 'fail', reason: 'WhatsApp sekolah belum tersambung. Hubungi pengelola SABWA.' };
+    if (env.wa.provider === 'meta' && tenant.waStatus !== 'CONNECTED') return { kind: 'fail', reason: `WhatsApp sekolah belum tersambung. Hubungi pengelola ${env.appName}.` };
 
     const vars: Record<string, string> = { nama_siswa: student.fullName, tanggal: date, nama_sekolah: tenant.name };
     let detail = 'kehadiran harian sekolah';

@@ -1,7 +1,9 @@
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { env } from '../config/env';
+import type { ReportMeta } from './report';
 import { GradesService } from '../grades/grades.service';
-import { dateInTz, formatDateId, isValidDateStr, toDbDate } from '../common/lib/time';
+import { dateInTz, isValidDateStr, toDbDate } from '../common/lib/time';
 import { TenantAccess } from '../common/tenant-access.service';
 import type { TenantUser, Tx } from '../common/types';
 import { PrismaService } from '../prisma/prisma.service';
@@ -26,10 +28,35 @@ export class ReportsService {
     return { from: f, to: t, today, tz };
   }
 
-  async meta(u: TenantUser, title: string, from: string, to: string) {
+  async meta(u: TenantUser, filter: { semesterId: string } | { from: string; to: string }, scope: string, classId?: string): Promise<ReportMeta> {
     return this.prisma.forTenant(u.tenantId, async (tx) => {
-      const t = await tx.tenant.findUnique({ where: { id: u.tenantId } });
-      return { title, school: t?.name ?? '', period: `${formatDateId(from)} s.d. ${formatDateId(to)}`, timezone: t?.timezone ?? 'Asia/Jakarta', generatedBy: u.fullName };
+      const school = await tx.tenant.findUniqueOrThrow({
+        where: { id: u.tenantId }, select: { name: true, npsn: true, timezone: true },
+      });
+      const schoolClass = classId && await tx.schoolClass.findFirst({
+        where: { id: classId, tenantId: u.tenantId }, select: { name: true },
+      });
+      // Hanya tampilkan semester jika mencakup seluruh periode absensi.
+      const semester = await tx.semester.findFirst({
+        where: { tenantId: u.tenantId, ...('semesterId' in filter ? { id: filter.semesterId } : {
+          startDate: { lte: toDbDate(filter.from) }, endDate: { gte: toDbDate(filter.to) },
+        }) },
+        include: { academicYear: { select: { name: true } } },
+      });
+      const period = 'from' in filter ? { startDate: toDbDate(filter.from), endDate: toDbDate(filter.to) } : semester;
+      if (!period) throw new BadRequestException('Semester tidak ditemukan');
+      const date = new Intl.DateTimeFormat('id-ID', { timeZone: 'UTC', dateStyle: 'long' });
+      const stamp = new Intl.DateTimeFormat('id-ID', {
+        timeZone: school.timezone, day: 'numeric', month: 'long', year: 'numeric',
+        hour: '2-digit', minute: '2-digit', timeZoneName: 'short',
+      }).format(new Date());
+      return {
+        brand: env.appName, school: school.name, npsn: school.npsn,
+        scope: schoolClass ? 'Kelas ' + schoolClass.name : scope,
+        semester: semester ? [(/^semester\b/i.test(semester.name) ? '' : 'Semester'), semester.name, semester.academicYear.name].filter(Boolean).join(' ') : '',
+        period: date.formatRange(period.startDate, period.endDate),
+        exported: 'Diekspor oleh ' + u.fullName + '   ·   ' + stamp,
+      };
     });
   }
 
@@ -97,7 +124,11 @@ export class ReportsService {
         const c: Record<string, number> = {};
         rows.filter((r) => r.teacherId === t.id).forEach((r) => { c[r.status] = r._count._all; });
         const total = Object.values(c).reduce((a, b) => a + b, 0);
-        return { teacherId: t.id, name: t.user.fullName, nip: t.nip, hadir: c.HADIR ?? 0, sakit: c.SAKIT ?? 0, izin: c.IZIN ?? 0, alpa: c.ALPA ?? 0, dinas: c.DINAS ?? 0, total, percent: pct((c.HADIR ?? 0) + (c.DINAS ?? 0), total) };
+        return {
+          teacherId: t.id, name: t.user.fullName, nip: t.nip, hadir: c.HADIR ?? 0,
+          sakit: c.SAKIT ?? 0, izin: c.IZIN ?? 0, alpa: c.ALPA ?? 0, dinas: c.DINAS ?? 0,
+          terlambat: c.TERLAMBAT ?? 0, total, percent: pct((c.HADIR ?? 0) + (c.DINAS ?? 0), total),
+        };
       }).filter((i) => !f.status || i.total > 0);
       return { period: { from: p.from, to: p.to, timezone: p.tz }, items };
     });
@@ -113,7 +144,7 @@ export class ReportsService {
         where: { classId: f.classId, semesterId: sem.id, ...(f.subjectId ? { subjectId: f.subjectId } : {}), ...(u.role === 'GURU' && u.teacherId ? { OR: [{ teacherId: u.teacherId }, { class: { homerooms: { some: { teacherId: u.teacherId, validTo: null } } } }] } : {}) },
         include: { subject: true },
       });
-      return { assignments: assignments.map((a) => ({ id: a.id, subject: a.subject.name })), semester: sem.name };
+      return { assignments: assignments.map((a) => ({ id: a.id, subject: a.subject.name })), semester: sem.name, semesterId: sem.id };
     }).then(async (base) => {
       const sheets = await Promise.all(base.assignments.map((a) => this.grades.sheet(u, a.id)));
       const students = new Map<string, { id: string; name: string; nis: string | null; finals: Record<string, number | null> }>();
@@ -127,7 +158,7 @@ export class ReportsService {
         const vals = subjects.map((x) => s.finals[x]).filter((v): v is number => v !== null && v !== undefined);
         return { ...s, average: vals.length ? Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 100) / 100 : null };
       });
-      return { semester: base.semester, subjects, items };
+      return { semester: base.semester, semesterId: base.semesterId, subjects, items };
     });
   }
 

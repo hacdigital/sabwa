@@ -1,3 +1,4 @@
+import { BRAND } from '@/lib/brand';
 const PATHS: Record<string, string> = {
   home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
   cal: 'M7 3v4M17 3v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z',
@@ -51,7 +52,7 @@ export function Icon({ name, size = 22, className, stroke = 2 }: { name: string;
 
 export function Logo({ size = 40 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 40 40" role="img" aria-label="Logo SABWA">
+    <svg width={size} height={size} viewBox="0 0 40 40" role="img" aria-label={`Logo ${BRAND.name}`}>
       <defs>
         <linearGradient id="lg-a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#FFC85E" /><stop offset="1" stopColor="#F29A0E" /></linearGradient>
         <linearGradient id="lg-b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".55" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>

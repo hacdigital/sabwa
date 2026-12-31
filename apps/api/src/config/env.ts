@@ -22,7 +22,7 @@ export const env = {
   cookieName: process.env.COOKIE_NAME ?? 'edu_session',
   cookieSecure: bool(process.env.COOKIE_SECURE, isProd),
   trustProxy: bool(process.env.TRUST_PROXY, false),
-  appName: process.env.APP_NAME ?? 'SABWA',
+  appName: process.env.APP_NAME?.trim() || 'SABWA',
   wa: {
     provider: (process.env.WA_PROVIDER ?? 'mock') as 'mock' | 'meta',
     token: process.env.WA_ACCESS_TOKEN ?? '',

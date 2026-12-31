@@ -3,6 +3,7 @@ import * as bcrypt from 'bcryptjs';
 import ExcelJS from 'exceljs';
 import { AuditService } from '../common/audit.service';
 import { JwtAuthGuard } from '../common/guards';
+import { archiveSummary, archiveTable } from '../reports/report-xlsx';
 import { safeCell } from '../common/lib/csv';
 import { generateTempPassword, passwordProblem } from '../common/lib/password';
 import { SEMESTER_MONTHS, addMonths, billingState, renewalStart } from '../common/lib/service-period';
@@ -392,22 +393,13 @@ export class PlatformService {
     const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
     const wb = new ExcelJS.Workbook();
-    wb.creator = 'SABWA';
+    wb.creator = env.appName;
     wb.created = new Date();
-    const sheet = (name: string, cols: [string, number][], rows: unknown[][]) => {
-      const ws = wb.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 1 }] });
-      ws.columns = cols.map(([header, width]) => ({ header, width }));
-      const head = ws.getRow(1);
-      head.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-      head.eachCell((c) => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0A4F55' } }; });
-      rows.forEach((r) => ws.addRow(r.map((v) => (typeof v === 'string' ? safeCell(v) : v))));
-      if (cols.length) ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: cols.length } };
-      return ws;
-    };
+    wb.title = 'Laporan lengkap · ' + t.name;
+    const sheet = (name: string, cols: [string, number][], rows: unknown[][]) => archiveTable(wb, name, cols, rows);
 
     // 1. Ringkasan
-    const sum = wb.addWorksheet('Ringkasan');
-    sum.columns = [{ width: 30 }, { width: 60 }];
+    const sum = archiveSummary(wb);
     const kv: [string, unknown][] = [
       ['Nama sekolah', t.name], ['Slug', t.slug], ['NPSN', t.npsn ?? ''], ['Alamat', t.address ?? ''], ['Telepon', t.phone ?? ''], ['Zona waktu', t.timezone],
       ['Status akun', t.isActive ? 'Aktif' : 'Nonaktif'], ['Status layanan', detail.state], ['Layanan mulai', dts(detail.serviceStart)], ['Layanan berakhir', dts(detail.serviceEnd)],
@@ -416,16 +408,13 @@ export class PlatformService {
       ['PIC (dari pendaftaran)', detail.registration?.picName ?? ''], ['WhatsApp PIC', detail.registration?.picWhatsapp ?? ''], ['Email PIC', detail.registration?.picEmail ?? ''],
       ['Laporan dibuat', dts(new Date()) + ' UTC'], ['Catatan', 'Kata sandi tidak dicantumkan (disimpan sebagai hash). Absensi/nilai dibatasi ' + MAX_ROWS + ' baris per lembar.'],
     ];
-    kv.forEach(([k, v]) => { const r = sum.addRow([k, typeof v === 'string' ? safeCell(v) : v]); r.getCell(1).font = { bold: true }; });
-    sum.addRow([]);
-    sum.addRow(['Riwayat masa layanan']).font = { bold: true };
-    detail.periods.forEach((p) => sum.addRow([`${p.kind} · ${dts(p.startsAt)} s.d. ${dts(p.endsAt)}`, `Nominal: ${p.amountIdr ?? '-'} ${p.note ? '· ' + safeCell(p.note) : ''}`]));
-    sum.addRow([]);
-    sum.addRow(['Tahun ajaran & semester']).font = { bold: true };
-    years.forEach((y) => sum.addRow([`${y.name}${y.isActive ? ' (aktif)' : ''}`, y.semesters.map((s) => `${s.name}${s.isActive ? '*' : ''} ${dstr(s.startDate)}–${dstr(s.endDate)}`).join(' | ')]));
-    sum.addRow([]);
-    sum.addRow(['Notifikasi WhatsApp (jumlah per jenis dan status)']).font = { bold: true };
-    notif.forEach((n: any) => sum.addRow([`${n.type} · ${n.status}`, n._count._all]));
+    kv.forEach(([k, v]) => sum.entry(k, v));
+    sum.section('Riwayat masa layanan');
+    detail.periods.forEach((p) => sum.entry(`${p.kind} · ${dts(p.startsAt)} s.d. ${dts(p.endsAt)}`, `Nominal: ${p.amountIdr ?? '-'} ${p.note ? '· ' + safeCell(p.note) : ''}`));
+    sum.section('Tahun ajaran & semester');
+    years.forEach((y) => sum.entry(`${y.name}${y.isActive ? ' (aktif)' : ''}`, y.semesters.map((s) => `${s.name}${s.isActive ? '*' : ''} ${dstr(s.startDate)}–${dstr(s.endDate)}`).join(' | ')));
+    sum.section('Notifikasi WhatsApp (jumlah per jenis dan status)');
+    notif.forEach((n: any) => sum.entry(`${n.type} · ${n.status}`, n._count._all));
 
     // 2. Akun
     sheet('Akun', [['Nama', 28], ['Email', 34], ['Peran', 12], ['Status', 10], ['Masuk terakhir (UTC)', 20], ['Dibuat (UTC)', 20], ['Wajib ganti sandi', 16]],
@@ -465,8 +454,14 @@ export class PlatformService {
     // 9. Absensi guru
     const tr = new Map<string, Record<string, number>>();
     for (const a of tAtt) { const r = tr.get(a.teacherId) ?? {}; r[a.status] = (r[a.status] ?? 0) + 1; tr.set(a.teacherId, r); }
-    sheet('Absensi guru', [['Guru', 28], ['Hadir', 8], ['Sakit', 8], ['Izin', 8], ['Alpa', 8], ['Dinas', 8], ['Tercatat', 10]],
-      teachers.filter((x: any) => !x.user.deletedAt).map((x: any) => { const r = tr.get(x.id) ?? {}; return [x.user.fullName, r.HADIR ?? 0, r.SAKIT ?? 0, r.IZIN ?? 0, r.ALPA ?? 0, r.DINAS ?? 0, Object.values(r).reduce((a2, b2) => a2 + b2, 0)]; }));
+    const late = tAtt.some((a) => a.status === 'TERLAMBAT');
+    const teacherCols: [string, number][] = [['Guru', 28], ['Hadir', 8], ['Sakit', 8], ['Izin', 8], ['Alpa', 8], ['Dinas', 8], ['Tercatat', 10]];
+    if (late) teacherCols.push(['Terlambat', 14]);
+    sheet('Absensi guru', teacherCols, teachers.filter((x) => !x.user.deletedAt).map((x) => {
+      const r = tr.get(x.id) ?? {};
+      return [x.user.fullName, r.HADIR ?? 0, r.SAKIT ?? 0, r.IZIN ?? 0, r.ALPA ?? 0, r.DINAS ?? 0,
+        Object.values(r).reduce((a, b) => a + b, 0), ...(late ? [r.TERLAMBAT ?? 0] : [])];
+    }));
 
     // 10. Nilai
     const catOf = new Map(cats.map((c: any) => [c.id, c]));
