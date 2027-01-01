@@ -1,29 +1,16 @@
 import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query, Res, StreamableFile } from '@nestjs/common';
-import { IsBoolean, IsEmail, IsEnum, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsBoolean, IsEmail, IsEnum, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { trim } from '../common/trim';
 import type { Response } from 'express';
 import { CurrentUser, Roles } from '../common/decorators';
 import type { AuthUser } from '../common/types';
+import { TenantDto, TenantPatchDto } from './tenant.dto';
 import { PlatformService } from './platform.service';
-import { ContactDto, ContactPatchDto, MoveDto, StudentDto, StudentPatchDto, VerifyDto } from '../school/people.controller';
+import { ContactDto, ContactPatchDto, MoveDto, StudentDto, StudentPatchDto, VerifyDto } from '../school/student.dto';
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-class TenantDto {
-  @IsString() @MinLength(3) @MaxLength(150) name: string;
-  @Matches(/^[a-z0-9][a-z0-9-]{1,62}$/, { message: 'Slug hanya huruf kecil, angka, dan tanda hubung' }) slug: string;
-  @IsString() @MinLength(2) @MaxLength(120) adminName: string;
-  @IsEmail() adminEmail: string;
-  @IsOptional() @IsString() @MaxLength(20) npsn?: string;
-  @IsOptional() @IsString() @MaxLength(300) address?: string;
-  @IsOptional() @IsString() @MaxLength(30) phone?: string;
-  @IsOptional() @IsUUID() registrationId?: string;
-}
-class TenantPatchDto {
-  @IsOptional() @IsString() @MinLength(3) @MaxLength(150) name?: string;
-  @IsOptional() @IsString() @MaxLength(20) npsn?: string;
-  @IsOptional() @IsString() @MaxLength(300) address?: string;
-  @IsOptional() @IsString() @MaxLength(30) phone?: string;
-}
 class BillDto {
   @IsOptional() @IsInt() @Min(0) @Max(2_000_000_000) amountIdr?: number;
   @IsOptional() @IsString() @MaxLength(300) note?: string;
@@ -35,15 +22,15 @@ class WaDto {
 }
 class NoteDto { @IsOptional() @IsString() @MaxLength(300) note?: string; }
 class UserCreateDto {
-  @IsString() @MinLength(2) @MaxLength(120) fullName: string;
-  @IsEmail() email: string;
+  @Transform(trim) @IsString() @MinLength(2) @MaxLength(120) fullName: string;
+  @Transform(trim) @IsEmail() email: string;
   @IsEnum(['ADMIN', 'KEPSEK', 'GURU']) role: 'ADMIN' | 'KEPSEK' | 'GURU';
   @IsOptional() @IsString() @MaxLength(128) password?: string;
   @IsOptional() @IsString() @MaxLength(30) nip?: string;
 }
 class UserPatchDto {
-  @IsOptional() @IsString() @MinLength(2) @MaxLength(120) fullName?: string;
-  @IsOptional() @IsEmail() email?: string;
+  @ValidateIf((_, v) => v !== undefined) @Transform(trim) @IsString() @MinLength(2) @MaxLength(120) fullName?: string;
+  @ValidateIf((_, v) => v !== undefined) @Transform(trim) @IsEmail() email?: string;
   @IsOptional() @IsBoolean() isActive?: boolean;
   @IsOptional() @IsString() @MaxLength(30) nip?: string;
 }

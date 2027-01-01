@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useApi } from '@/lib/api';
 import { ErrorBox, LoadingBlock, PageHeader } from '@/components/ui';
 import { Icon } from '@/components/icons';
-import { NewSchoolModal } from '@/components/platform/new-school';
+import { NewSchoolDrawer } from '@/components/school-drawer';
 import { SchoolActions, ServiceMeter, StateBadge, STATE, type SchoolRow, type State } from '@/components/platform/parts';
 
 const FILTERS: [string, string][] = [['', 'Semua'], ['PERLU_KONFIRMASI', 'Perlu konfirmasi'], ['SEGERA_BERAKHIR', 'Segera berakhir'], ['MENUNGGU_AKTIVASI', 'Menunggu aktivasi'], ['AKTIF', 'Aktif'], ['NONAKTIF', 'Nonaktif']];
@@ -70,7 +70,7 @@ export default function SekolahPage() {
           ))}
         </div>
       )}
-      <NewSchoolModal open={add} onClose={() => setAdd(false)} onDone={list.reload} />
+      <NewSchoolDrawer open={add} onClose={() => setAdd(false)} onDone={list.reload} />
     </>
   );
 }

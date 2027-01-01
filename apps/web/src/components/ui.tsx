@@ -1,5 +1,5 @@
 'use client';
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { cloneElement, createContext, isValidElement, useId, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from './icons';
 import { Sparkline } from './charts';
@@ -21,7 +21,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastCtx.Provider value={push}>
       {children}
-      <div className="fixed bottom-24 sm:bottom-6 right-4 left-4 sm:left-auto z-[60] flex flex-col gap-2 sm:w-[390px]" role="status" aria-live="polite">
+      <div className="fixed bottom-24 sm:bottom-6 right-4 left-4 sm:left-auto pointer-events-none z-40 flex flex-col gap-2 sm:w-[390px]" role="status" aria-live="polite">
         {items.map((t) => (
           <div key={t.id} className={`slidein flex items-start gap-3 rounded-2xl px-4 py-3 text-sm font-semibold shadow-lift text-white ${t.kind === 'ok' ? 'bg-brand-deep' : 'bg-st-alpa'}`}>
             <span className={`mt-0.5 w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${t.kind === 'ok' ? 'bg-accent text-accent-ink' : 'bg-white/25'}`}><Icon name={t.kind === 'ok' ? 'check' : 'alert'} size={15} stroke={2.6} /></span>
@@ -60,8 +60,8 @@ export function LoadingBlock() {
 export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
     <div role="alert" className="pop rounded-2xl border border-[#F0C2BE] bg-[#FDEDEC] p-4 text-sm text-[#8E2620] flex flex-wrap items-center gap-3 justify-between">
-      <span className="flex items-center gap-2"><Icon name="alert" size={18} />{message}</span>
-      {onRetry && <button className="btn-ghost !min-h-[40px]" onClick={onRetry}>Muat ulang</button>}
+      <span className="flex min-w-0 items-center gap-2"><Icon name="alert" className="shrink-0" size={18} /><span className="min-w-0 break-words">{message}</span></span>
+      {onRetry && <button type="button" className="btn-ghost !min-h-[40px]" onClick={onRetry}>Muat ulang</button>}
     </div>
   );
 }
@@ -98,18 +98,29 @@ export function StatusChip({ status, emptyLabel = 'Belum diisi' }: { status: str
 }
 
 // ------------------------------------------------------------------ Form
+export const FieldErrors = createContext<Record<string, string> | null>(null);
+
+export function RequiredMark() {
+  return <span aria-hidden="true" className="ml-1.5 whitespace-nowrap text-xs font-semibold text-[#B42318] dark:text-[#FF9189]">*Wajib diisi</span>;
+}
+
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  const errors = useContext(FieldErrors);
+  const errorId = useId();
+  const control = isValidElement<React.HTMLProps<HTMLElement>>(children) ? children : null;
+  const error = control?.props.name && errors?.[control.props.name];
   return (
-    <label className="block">
-      <span className="label">{label}</span>
-      {children}
+    <label className="block min-w-0">
+      <span className="label">{label}{errors && control?.props.required && <RequiredMark />}</span>
+      {error && control ? cloneElement(control, { 'aria-invalid': true, 'aria-describedby': errorId }) : children}
+      {error && <span id={errorId} className="mt-1 block text-xs font-semibold text-[#B42318] dark:text-[#FF9189]">{error}</span>}
       {hint && <span className="text-xs text-muted mt-1 block">{hint}</span>}
     </label>
   );
 }
 
-export function Select({ value, onChange, children, label, className = '' }: { value: string; onChange: (v: string) => void; children: ReactNode; label?: string; className?: string }) {
-  return <select aria-label={label} className={`input ${className}`} value={value} onChange={(e) => onChange(e.target.value)}>{children}</select>;
+export function Select({ value, onChange, children, label, className = '', ...props }: Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'onChange'> & { value: string; onChange: (v: string) => void; label?: string }) {
+  return <select {...props} aria-label={label} className={`input ${className}`} value={value} onChange={(e) => onChange(e.target.value)}>{children}</select>;
 }
 
 // ------------------------------------------------------------------ Modal, Drawer & konfirmasi
@@ -138,7 +149,7 @@ function useOverlayBehavior(open: boolean, mounted: boolean, ref: React.RefObjec
       }
       if (e.key === 'Tab' && ref.current) {
         const items = Array.from(ref.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
-          (el) => el.offsetParent !== null || el === document.activeElement,
+          (el) => !el.matches(':disabled') && (el.offsetParent !== null || el === document.activeElement),
         );
         if (items.length === 0) {
           e.preventDefault();
@@ -188,11 +199,11 @@ export function Modal({ open, title, onClose, children, wide, busy = false }: { 
 
   if (!open || !mounted) return null;
   return createPortal(
-    <div className="fade fixed inset-0 z-50 bg-[rgba(6,54,59,0.52)] flex items-end sm:items-center justify-center p-0 sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget && !busyRef.current) onCloseRef.current(); }}>
-      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className={`pop bg-surface w-full ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'} max-h-[92vh] overflow-y-auto rounded-t-[30px] sm:rounded-[30px] p-6 shadow-lift outline-none`}>
+    <div className="fade fixed inset-0 z-50 bg-[rgba(6,54,59,0.52)] flex items-center justify-center p-4" onMouseDown={(e) => { if (e.target === e.currentTarget && !busyRef.current) onCloseRef.current(); }}>
+      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className={`pop bg-surface w-full ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'} max-h-[92dvh] overflow-y-auto rounded-[30px] p-6 shadow-lift outline-none`}>
         <div className="flex items-start justify-between gap-4 mb-5">
-          <h2 className="font-display text-xl font-extrabold">{title}</h2>
-          <button type="button" disabled={busy} onClick={() => onCloseRef.current()} aria-label="Tutup" className="w-10 h-10 rounded-xl hover:bg-canvas flex items-center justify-center transition-colors disabled:opacity-40"><Icon name="x" /></button>
+          <h2 className="min-w-0 break-words font-display text-xl font-extrabold">{title}</h2>
+          <button type="button" disabled={busy} onClick={() => onCloseRef.current()} aria-label="Tutup" className="w-10 h-10 shrink-0 rounded-xl hover:bg-canvas flex items-center justify-center transition-colors disabled:opacity-40"><Icon name="x" /></button>
         </div>
         {children}
       </div>
@@ -217,15 +228,15 @@ export function Drawer({ open, title, subtitle, onClose, children, footer, busy 
   return createPortal(
     <div className="fade fixed inset-0 z-50 bg-[rgba(6,54,59,0.4)] flex justify-end" onMouseDown={(e) => { if (e.target === e.currentTarget && !busyRef.current) onCloseRef.current(); }}>
       <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className="drawer-in bg-surface w-full sm:max-w-[460px] h-screen h-[100dvh] flex flex-col border-l border-line shadow-lift outline-none">
-        <div className="shrink-0 flex items-start justify-between gap-4 px-6 py-5 border-b border-line">
+        <div className="shrink-0 flex items-start justify-between gap-4 px-5 sm:px-6 py-5 border-b border-line">
           <div className="min-w-0">
             <h2 className="font-display text-xl font-extrabold leading-tight break-words">{title}</h2>
-            {subtitle && <p className="text-sm text-muted mt-1">{subtitle}</p>}
+            {subtitle && <p className="text-sm text-muted mt-1 break-words">{subtitle}</p>}
           </div>
           <button type="button" disabled={busy} onClick={() => onCloseRef.current()} aria-label="Tutup panel" className="w-10 h-10 rounded-xl hover:bg-canvas flex items-center justify-center shrink-0 transition-colors disabled:opacity-40"><Icon name="x" /></button>
         </div>
-        <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
-        {footer && <div className="shrink-0 px-6 py-4 border-t border-line bg-surface">{footer}</div>}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 sm:px-6 py-5">{children}</div>
+        {footer && <div className="shrink-0 px-5 sm:px-6 py-4 border-t border-line bg-surface">{footer}</div>}
       </div>
     </div>,
     document.body,
@@ -234,15 +245,25 @@ export function Drawer({ open, title, subtitle, onClose, children, footer, busy 
 
 export function Confirm({ open, title, text, confirmLabel = 'Ya, lanjutkan', danger, onConfirm, onClose }: { open: boolean; title: string; text: string; confirmLabel?: string; danger?: boolean; onConfirm: () => void | Promise<void>; onClose: () => void }) {
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => { if (!open) setError(''); }, [open]);
+  async function confirm() {
+    if (busy) return;
+    setBusy(true); setError('');
+    try { await onConfirm(); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Tindakan gagal. Coba lagi.'); }
+    finally { setBusy(false); }
+  }
   return (
     <Modal open={open} title={title} onClose={onClose} busy={busy}>
       <div className="flex gap-3 items-start">
         <span className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${danger ? 'bg-[#F9DCDA] text-[#8E2620]' : 'bg-brand-tint text-brand-dark'}`}><Icon name={danger ? 'alert' : 'shield'} /></span>
-        <p className="text-muted leading-relaxed pt-1">{text}</p>
+        <p className="min-w-0 break-words text-muted leading-relaxed pt-1">{text}</p>
       </div>
+      {error && <div className="mt-4"><ErrorBox message={error} /></div>}
       <div className="mt-6 flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
-        <button className="btn-ghost" onClick={onClose}>Batal</button>
-        <button className={danger ? 'btn-danger' : 'btn-primary'} disabled={busy} onClick={async () => { setBusy(true); try { await onConfirm(); } finally { setBusy(false); } }}>{confirmLabel}</button>
+        <button className="btn-ghost" disabled={busy} onClick={onClose}>Batal</button>
+        <button className={danger ? 'btn-danger' : 'btn-primary'} disabled={busy} onClick={confirm}>{busy ? 'Memproses…' : confirmLabel}</button>
       </div>
     </Modal>
   );

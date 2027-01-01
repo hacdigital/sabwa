@@ -1,10 +1,11 @@
 'use client';
+import { FormDrawer, FormSection } from '@/components/form-drawer';
 import { SortableTable } from '@/components/sortable-table';
 import { useState } from 'react';
 import { del, post, useApi } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { DAYS } from '@/lib/format';
-import { Badge, Confirm, ErrorBox, Field, LoadingBlock, Modal, PageHeader, Select, Tabs, useToast, Empty } from '@/components/ui';
+import { Badge, Confirm, ErrorBox, Field, LoadingBlock, PageHeader, Select, Tabs, useToast, Empty } from '@/components/ui';
 
 export default function AdminJadwal() {
   const toast = useToast();
@@ -19,17 +20,13 @@ export default function AdminJadwal() {
   const schedules = useApi<any[]>(`/schedules${classId ? `?classId=${classId}` : ''}`);
   const [modal, setModal] = useState<null | 'asg' | 'sch'>(null);
   const [f, setF] = useState<any>({});
-  const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<{ text: string; run: () => Promise<any> } | null>(null);
   const reload = () => { assignments.reload(); schedules.reload(); };
 
   async function submit() {
-    setBusy(true);
-    try {
-      if (modal === 'asg') await post('/assignments', { teacherId: f.teacherId, classId: f.classId, subjectId: f.subjectId });
-      else await post('/schedules', { assignmentId: f.assignmentId, dayOfWeek: Number(f.day), start: f.start, end: f.end, room: f.room || undefined });
-      setModal(null); reload(); toast('Tersimpan');
-    } catch (e: any) { toast(e.message, 'error'); } finally { setBusy(false); }
+    if (modal === 'asg') await post('/assignments', { teacherId: f.teacherId, classId: f.classId, subjectId: f.subjectId });
+    else await post('/schedules', { assignmentId: f.assignmentId, dayOfWeek: Number(f.day), start: f.start, end: f.end, room: f.room || undefined });
+    setModal(null); reload(); toast('Tersimpan');
   }
   return (
     <>
@@ -69,24 +66,24 @@ export default function AdminJadwal() {
           </SortableTable>)}</div>
       )}
 
-      <Modal open={modal === 'asg'} title="Tugaskan guru" onClose={() => setModal(null)}>
-        <div className="space-y-4">
+      {modal === 'asg' && <FormDrawer title="Tugaskan guru" subtitle="Tentukan pengampu untuk kelas dan mata pelajaran."
+        onClose={() => setModal(null)} onSubmit={submit} disabled={!f.teacherId || !f.classId || !f.subjectId}>
+        <FormSection title="Penugasan mengajar" icon="users">
           <Field label="Guru"><Select value={f.teacherId ?? ''} onChange={(v) => setF({ ...f, teacherId: v })}><option value="">Pilih…</option>{teachers.data?.map((t) => <option key={t.id} value={t.id}>{t.fullName}</option>)}</Select></Field>
           <Field label="Kelas"><Select value={f.classId ?? ''} onChange={(v) => setF({ ...f, classId: v })}><option value="">Pilih…</option>{classes.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></Field>
           <Field label="Mata pelajaran"><Select value={f.subjectId ?? ''} onChange={(v) => setF({ ...f, subjectId: v })}><option value="">Pilih…</option>{subjects.data?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select></Field>
-          <div className="text-right"><button className="btn-primary" disabled={busy || !f.teacherId || !f.classId || !f.subjectId} onClick={submit}>Simpan</button></div>
-        </div>
-      </Modal>
-      <Modal open={modal === 'sch'} title="Tambah jadwal" onClose={() => setModal(null)}>
-        <div className="space-y-4">
+        </FormSection>
+      </FormDrawer>}
+      {modal === 'sch' && <FormDrawer title="Tambah jadwal" subtitle="Pilih penugasan dan waktu pelajaran."
+        onClose={() => setModal(null)} onSubmit={submit} disabled={!f.assignmentId || !f.start || !f.end}>
+        <FormSection title="Jadwal pelajaran" icon="cal">
           <Field label="Penugasan"><Select value={f.assignmentId ?? ''} onChange={(v) => setF({ ...f, assignmentId: v })}><option value="">Pilih…</option>{assignments.data?.map((a) => <option key={a.id} value={a.id}>{a.subject.name} · {a.class.name} · {a.teacher?.name ?? a.teacherName}</option>)}</Select></Field>
           <Field label="Hari"><Select value={f.day ?? '1'} onChange={(v) => setF({ ...f, day: v })}>{[1, 2, 3, 4, 5, 6].map((d) => <option key={d} value={d}>{DAYS[d]}</option>)}</Select></Field>
           <div className="grid grid-cols-2 gap-3"><Field label="Mulai"><input type="time" className="input" value={f.start ?? ''} onChange={(e) => setF({ ...f, start: e.target.value })} /></Field><Field label="Selesai"><input type="time" className="input" value={f.end ?? ''} onChange={(e) => setF({ ...f, end: e.target.value })} /></Field></div>
           <Field label="Ruang (opsional)"><input className="input" value={f.room ?? ''} onChange={(e) => setF({ ...f, room: e.target.value })} /></Field>
-          <div className="text-right"><button className="btn-primary" disabled={busy || !f.assignmentId} onClick={submit}>Simpan</button></div>
-        </div>
-      </Modal>
-      <Confirm open={!!confirm} danger title="Konfirmasi" text={confirm?.text ?? ''} onClose={() => setConfirm(null)} onConfirm={async () => { try { await confirm!.run(); reload(); } catch (e: any) { toast(e.message, 'error'); } setConfirm(null); }} />
+        </FormSection>
+      </FormDrawer>}
+      <Confirm open={!!confirm} danger title="Konfirmasi" text={confirm?.text ?? ''} onClose={() => setConfirm(null)} onConfirm={async () => { await confirm?.run(); setConfirm(null); reload(); }} />
     </>
   );
 }

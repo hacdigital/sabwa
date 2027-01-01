@@ -1,11 +1,21 @@
 'use client';
+import { FormDrawer, FormSection } from '@/components/form-drawer';
 import { SortableTable } from '@/components/sortable-table';
 import { useState } from 'react';
 import { del, post, useApi } from '@/lib/api';
-import { Badge, Confirm, ErrorBox, Field, LoadingBlock, Modal, PageHeader, Tabs, useToast } from '@/components/ui';
+import { Badge, Confirm, ErrorBox, Field, LoadingBlock, PageHeader, Tabs, useToast } from '@/components/ui';
 import { fmtDate } from '@/lib/format';
 
 type Kind = 'year' | 'semester' | 'class' | 'subject' | 'calendar' | 'range';
+
+const panels: Record<Kind, [string, string, string, string]> = {
+  year: ['Tambah tahun ajaran', 'Tentukan periode belajar sekolah.', 'Periode tahun ajaran', 'cal'],
+  semester: ['Tambah semester', 'Pilih tahun ajaran dan tanggal semester.', 'Periode semester', 'cal'],
+  class: ['Tambah kelas', 'Kelas akan masuk ke tahun ajaran aktif.', 'Identitas kelas', 'school'],
+  subject: ['Tambah mata pelajaran', 'Gunakan kode yang unik di sekolah ini.', 'Identitas mata pelajaran', 'book'],
+  calendar: ['Tambah hari libur', 'Tandai satu tanggal di kalender sekolah.', 'Kalender akademik', 'cal'],
+  range: ['Tambah libur beberapa hari', 'Tentukan hari pertama dan terakhir libur.', 'Kalender akademik', 'cal'],
+};
 
 export default function Akademik() {
   const toast = useToast();
@@ -17,31 +27,32 @@ export default function Akademik() {
   const cal = useApi<any[]>('/academic/calendar');
   const [modal, setModal] = useState<Kind | null>(null);
   const [f, setF] = useState<any>({});
-  const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<{ text: string; run: () => Promise<any> } | null>(null);
   const reloadAll = () => { years.reload(); sems.reload(); classes.reload(); subjects.reload(); cal.reload(); };
   const open = (k: Kind, init: any = {}) => { setF(init); setModal(k); };
 
   async function submit() {
-    setBusy(true);
-    try {
-      if (modal === 'year') await post('/academic/years', { name: f.name, startDate: f.startDate, endDate: f.endDate });
-      if (modal === 'semester') await post('/academic/semesters', { name: f.name, startDate: f.startDate, endDate: f.endDate, academicYearId: f.academicYearId });
-      if (modal === 'class') await post('/academic/classes', { name: f.name, gradeLevel: Number(f.gradeLevel) });
-      if (modal === 'subject') await post('/academic/subjects', { code: f.code, name: f.name });
-      if (modal === 'calendar') await post('/academic/calendar', { date: f.date, name: f.name, isHoliday: f.isHoliday !== false });
-      if (modal === 'range') await post('/academic/calendar/range', { from: f.from, to: f.to, name: f.name });
-      setModal(null); reloadAll(); toast('Tersimpan');
-    } catch (e: any) { toast(e.message, 'error'); } finally { setBusy(false); }
+    if (modal === 'year') await post('/academic/years', { name: f.name, startDate: f.startDate, endDate: f.endDate });
+    if (modal === 'semester') await post('/academic/semesters', { name: f.name, startDate: f.startDate, endDate: f.endDate, academicYearId: f.academicYearId });
+    if (modal === 'class') await post('/academic/classes', { name: f.name, gradeLevel: Number(f.gradeLevel) });
+    if (modal === 'subject') await post('/academic/subjects', { code: f.code, name: f.name });
+    if (modal === 'calendar') await post('/academic/calendar', { date: f.date, name: f.name, isHoliday: f.isHoliday !== false });
+    if (modal === 'range') await post('/academic/calendar/range', { from: f.from, to: f.to, name: f.name });
+    setModal(null); reloadAll(); toast('Tersimpan');
   }
   const act = (text: string, run: () => Promise<any>) => setConfirm({ text, run });
   const dates = (
-    <div className="grid grid-cols-2 gap-3">
+    <div className="grid sm:grid-cols-2 gap-3">
       <Field label="Mulai"><input type="date" className="input" value={f.startDate ?? ''} onChange={(e) => setF({ ...f, startDate: e.target.value })} /></Field>
       <Field label="Selesai"><input type="date" className="input" value={f.endDate ?? ''} onChange={(e) => setF({ ...f, endDate: e.target.value })} /></Field>
     </div>
   );
 
+  const [title, subtitle, group, icon] = panels[modal ?? 'year'];
+  const incomplete = !f.name?.trim() || ((modal === 'year' || modal === 'semester') && (!f.startDate || !f.endDate))
+    || (modal === 'semester' && !f.academicYearId) || (modal === 'class' && !f.gradeLevel)
+    || (modal === 'subject' && !f.code?.trim()) || (modal === 'calendar' && !f.date)
+    || (modal === 'range' && (!f.from || !f.to));
   const err = years.error || sems.error || classes.error || subjects.error || cal.error;
   return (
     <>
@@ -97,7 +108,7 @@ export default function Akademik() {
 
       {tab === 'kalender' && (
         <section className="card">
-          <div className="flex justify-between items-center mb-3"><h2 className="font-extrabold text-lg">Kalender akademik</h2><div className="flex flex-wrap gap-2"><button className="btn-ghost !min-h-[44px]" onClick={() => open('range', { name: '' })}>Libur beberapa hari</button><button className="btn-ghost !min-h-[44px]" onClick={() => act(`Tambahkan libur nasional tetap tahun ${new Date().getFullYear()} (1 Jan, 1 Mei, 1 Jun, 17 Agu, 25 Des)? Libur yang tanggalnya berubah tiap tahun (Idulfitri, Idul Adha, dll.) tetap Anda tambahkan sendiri.`, () => post('/academic/calendar/national', { year: new Date().getFullYear() }))}>Libur nasional {new Date().getFullYear()}</button><button className="btn-primary !min-h-[44px]" onClick={() => open('calendar', { isHoliday: true })}>Tambah hari libur</button></div></div>
+          <div className="flex flex-wrap gap-3 justify-between items-center mb-3"><h2 className="font-extrabold text-lg">Kalender akademik</h2><div className="flex flex-wrap gap-2"><button className="btn-ghost !min-h-[44px]" onClick={() => open('range', { name: '' })}>Libur beberapa hari</button><button className="btn-ghost !min-h-[44px]" onClick={() => act(`Tambahkan libur nasional tetap tahun ${new Date().getFullYear()} (1 Jan, 1 Mei, 1 Jun, 17 Agu, 25 Des)? Libur yang tanggalnya berubah tiap tahun (Idulfitri, Idul Adha, dll.) tetap Anda tambahkan sendiri.`, () => post('/academic/calendar/national', { year: new Date().getFullYear() }))}>Libur nasional {new Date().getFullYear()}</button><button className="btn-primary !min-h-[44px]" onClick={() => open('calendar', { isHoliday: true })}>Tambah hari libur</button></div></div>
           <p className="text-sm text-muted mb-3">Pada hari libur, absensi tidak dapat diisi dan tidak ada pesan terkirim ke orang tua (ditunda ke hari ajar berikutnya). Sabtu/Minggu diatur di Pengaturan → Hari ajar.</p>
           <SortableTable rows={cal.data ?? []} actions columns={[
             { key: 'date', label: 'Tanggal' },
@@ -108,12 +119,12 @@ export default function Akademik() {
         </section>
       )}
 
-      <Modal open={!!modal} onClose={() => setModal(null)} title={{ year: 'Tahun ajaran baru', semester: 'Semester baru', class: 'Kelas baru', subject: 'Mata pelajaran baru', calendar: 'Hari libur baru', range: 'Libur beberapa hari' }[modal ?? 'year']}>
-        <div className="space-y-4">
+      {modal && <FormDrawer title={title} subtitle={subtitle} onClose={() => setModal(null)} onSubmit={submit} disabled={incomplete}>
+        <FormSection title={group} icon={icon}>
           {modal === 'subject' && <Field label="Kode"><input className="input" value={f.code ?? ''} onChange={(e) => setF({ ...f, code: e.target.value })} placeholder="MTK" /></Field>}
           {modal === 'range' ? (
             <>
-              <div className="grid grid-cols-2 gap-3"><Field label="Dari"><input type="date" className="input" value={f.from ?? ''} onChange={(e) => setF({ ...f, from: e.target.value })} /></Field><Field label="Sampai"><input type="date" className="input" value={f.to ?? ''} onChange={(e) => setF({ ...f, to: e.target.value })} /></Field></div>
+              <div className="grid sm:grid-cols-2 gap-3"><Field label="Dari"><input type="date" className="input" value={f.from ?? ''} onChange={(e) => setF({ ...f, from: e.target.value })} /></Field><Field label="Sampai"><input type="date" className="input" value={f.to ?? ''} onChange={(e) => setF({ ...f, to: e.target.value })} /></Field></div>
               <Field label="Keterangan"><input className="input" value={f.name ?? ''} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Libur semester / Idulfitri" /></Field>
             </>
           ) : modal === 'calendar' ? (
@@ -125,13 +136,12 @@ export default function Akademik() {
             <Field label="Nama"><input className="input" value={f.name ?? ''} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder={modal === 'year' ? '2026/2027' : modal === 'semester' ? 'Ganjil 2026/2027' : modal === 'class' ? '8A' : ''} /></Field>
           )}
           {modal === 'class' && <Field label="Tingkat"><input type="number" min={1} max={13} className="input" value={f.gradeLevel ?? ''} onChange={(e) => setF({ ...f, gradeLevel: e.target.value })} /></Field>}
-          {modal === 'semester' && <Field label="Tahun ajaran"><select className="input" value={f.academicYearId ?? ''} onChange={(e) => setF({ ...f, academicYearId: e.target.value })}>{years.data?.map((y) => <option key={y.id} value={y.id}>{y.name}</option>)}</select></Field>}
+          {modal === 'semester' && <Field label="Tahun ajaran"><select className="input" value={f.academicYearId ?? ''} onChange={(e) => setF({ ...f, academicYearId: e.target.value })}><option value="">Pilih tahun ajaran</option>{years.data?.map((y) => <option key={y.id} value={y.id}>{y.name}</option>)}</select></Field>}
           {(modal === 'year' || modal === 'semester') && dates}
-          <div className="text-right"><button className="btn-primary" disabled={busy} onClick={submit}>Simpan</button></div>
-        </div>
-      </Modal>
+        </FormSection>
+      </FormDrawer>}
       <Confirm open={!!confirm} title="Konfirmasi" text={confirm?.text ?? ''} onClose={() => setConfirm(null)}
-        onConfirm={async () => { try { await confirm!.run(); setConfirm(null); reloadAll(); toast('Berhasil'); } catch (e: any) { toast(e.message, 'error'); setConfirm(null); } }} />
+        onConfirm={async () => { await confirm?.run(); setConfirm(null); reloadAll(); toast('Berhasil'); }} />
     </>
   );
 }

@@ -3,7 +3,8 @@ import { SortableTable } from '@/components/sortable-table';
 import { useState } from 'react';
 import { post, patch, useApi } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { Badge, Confirm, ErrorBox, Field, LoadingBlock, Modal, PageHeader, SecretDialog, useToast, Empty } from '@/components/ui';
+import { Badge, Confirm, ErrorBox, Field, LoadingBlock, PageHeader, SecretDialog, useToast, Empty } from '@/components/ui';
+import { FormDrawer, FormSection } from '@/components/form-drawer';
 import { CsvImport } from '@/components/csv-import';
 
 export default function Guru() {
@@ -18,19 +19,20 @@ export default function Guru() {
   const [f, setF] = useState<any>({});
   const [secret, setSecret] = useState<{ label: string; value: string }[] | null>(null);
   const [confirm, setConfirm] = useState<{ title: string; text: string; run: () => Promise<any>; danger?: boolean } | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function create() {
-    setBusy(true);
-    try {
-      const r = await post('/teachers', { fullName: f.fullName, email: f.email, nip: f.nip || undefined, phone: f.phone || undefined });
-      setModal(null); setSecret([{ label: 'Email', value: f.email }, { label: 'Kata sandi sementara', value: r.temporaryPassword }]); reload();
-    } catch (e: any) { toast(e.message, 'error'); } finally { setBusy(false); }
+  async function saveTeacher() {
+    const fullName = f.fullName.trim();
+    const data = { fullName, email: f.email.trim(), nip: f.nip?.trim() || (edit ? '' : undefined), phone: f.phone?.trim() || (edit ? '' : undefined) };
+    if (edit) {
+      await patch(`/teachers/${edit.id}`, data);
+      toast('Data guru diperbarui');
+    } else {
+      const result = await post('/teachers', data);
+      setSecret([{ label: 'Email', value: data.email }, { label: 'Kata sandi sementara', value: result.temporaryPassword }]);
+    }
+    closeForm(); reload();
   }
-  async function saveEdit() {
-    setBusy(true);
-    try { await patch(`/teachers/${edit.id}`, { fullName: f.fullName, email: f.email, nip: f.nip ?? '', phone: f.phone ?? '' }); setEdit(null); reload(); toast('Tersimpan'); }
-    catch (e: any) { toast(e.message, 'error'); } finally { setBusy(false); }
+  function closeForm() {
+    setModal(null); setEdit(null); setF({});
   }
   return (
     <>
@@ -63,31 +65,27 @@ export default function Guru() {
         </div>
       )}
 
-      <Modal open={modal === 'new'} title="Tambah guru" onClose={() => setModal(null)}>
-        <div className="space-y-4">
-          <Field label="Nama lengkap"><input className="input" value={f.fullName ?? ''} onChange={(e) => setF({ ...f, fullName: e.target.value })} /></Field>
-          <Field label="Email"><input type="email" className="input" value={f.email ?? ''} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
-          <Field label="NIP (opsional)"><input className="input" value={f.nip ?? ''} onChange={(e) => setF({ ...f, nip: e.target.value })} /></Field>
-          <Field label="No. HP (opsional)"><input className="input" value={f.phone ?? ''} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
-          <div className="text-right"><button className="btn-primary" disabled={busy || !f.fullName || !f.email} onClick={create}>Simpan</button></div>
-        </div>
-      </Modal>
-      <Modal open={!!edit} title="Ubah guru" onClose={() => setEdit(null)}>
-        <div className="space-y-4">
-          <Field label="Nama lengkap"><input className="input" value={f.fullName ?? ''} onChange={(e) => setF({ ...f, fullName: e.target.value })} /></Field>
-          <Field label="Email"><input type="email" className="input" value={f.email ?? ''} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
-          <Field label="NIP"><input className="input" value={f.nip ?? ''} onChange={(e) => setF({ ...f, nip: e.target.value })} /></Field>
-          <Field label="No. HP"><input className="input" value={f.phone ?? ''} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
-          <div className="text-right"><button className="btn-primary" disabled={busy} onClick={saveEdit}>Simpan</button></div>
-        </div>
-      </Modal>
-      <Modal open={modal === 'import'} title="Impor guru dari CSV" onClose={() => setModal(null)} wide>
-        <CsvImport endpoint="/teachers/import" columns="nama, email, nip (opsional), hp (opsional)" sample={'nama,email,nip,hp\nBudi Santoso,budi@sekolah.sch.id,1980,081234567890'}
+      {isAdmin && (modal === 'new' || edit) && (
+        <FormDrawer title={edit ? 'Ubah guru' : 'Tambah guru'} subtitle={edit?.fullName ?? 'Buat akun untuk guru di sekolah ini.'}
+          onClose={closeForm} onSubmit={saveTeacher} validate submitLabel={edit ? 'Simpan perubahan' : 'Simpan'}>
+          <FormSection title="Identitas guru" icon="user">
+            <Field label="Nama lengkap"><input className="input" required name="fullName" minLength={2} maxLength={120} value={f.fullName ?? ''} onChange={e => setF({ ...f, fullName: e.target.value })} /></Field>
+            <Field label="NIP (opsional)"><input className="input" maxLength={30} value={f.nip ?? ''} onChange={e => setF({ ...f, nip: e.target.value })} /></Field>
+          </FormSection>
+          <FormSection title="Akun dan kontak" icon="shield">
+            <Field label="Email" hint="Digunakan untuk masuk ke SABWA."><input className="input" type="email" required name="email" maxLength={200} value={f.email ?? ''} onChange={e => setF({ ...f, email: e.target.value })} /></Field>
+            <Field label="No. HP (opsional)"><input className="input" inputMode="tel" maxLength={30} value={f.phone ?? ''} onChange={e => setF({ ...f, phone: e.target.value })} /></Field>
+            {!edit && <p className="rounded-2xl bg-brand-soft p-3 text-sm">Kata sandi sementara akan ditampilkan sekali setelah akun dibuat.</p>}
+          </FormSection>
+        </FormDrawer>
+      )}
+      {isAdmin && modal === 'import' && (
+        <CsvImport title="Impor guru dari CSV" onClose={closeForm} endpoint="/teachers/import" columns="nama, email, nip (opsional), hp (opsional)" sample={'nama,email,nip,hp\nBudi Santoso,budi@sekolah.sch.id,1980,081234567890'}
           onDone={(r) => { reload(); if (r.accounts) setSecret(r.accounts.flatMap((a: any) => [{ label: a.email, value: a.temporaryPassword }])); setModal(null); }} />
-      </Modal>
+      )}
       <SecretDialog open={!!secret} title="Kata sandi sementara" rows={secret ?? []} onClose={() => setSecret(null)} />
       <Confirm open={!!confirm} danger={confirm?.danger} title={confirm?.title ?? ''} text={confirm?.text ?? ''} onClose={() => setConfirm(null)}
-        onConfirm={async () => { try { await confirm!.run(); reload(); } catch (e: any) { toast(e.message, 'error'); } setConfirm(null); }} />
+        onConfirm={async () => { await confirm?.run(); setConfirm(null); reload(); }} />
     </>
   );
 }

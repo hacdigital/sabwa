@@ -1,8 +1,9 @@
 'use client';
 import { useState, type ReactNode } from 'react';
-import { post, ApiError } from '@/lib/api';
+import { FormDrawer, FormSection } from '@/components/form-drawer';
+import { post } from '@/lib/api';
 import { fmtDay } from '@/lib/format';
-import { Badge, Confirm, Drawer, ErrorBox, Field, useToast } from '@/components/ui';
+import { Badge, Confirm, Field, useToast } from '@/components/ui';
 import { Meter } from '@/components/charts';
 import { Icon } from '@/components/icons';
 
@@ -89,42 +90,21 @@ export function SchoolActions({ row, onChanged, big }: { row: Pick<SchoolRow, 'i
   const [bill, setBill] = useState<null | 'activate' | 'renew'>(null);
   const [off, setOff] = useState(false);
   const [f, setF] = useState<{ amount: string; note: string }>({ amount: '', note: '' });
-  const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const sz = big ? '' : '!min-h-[40px] !px-3 !text-sm';
 
   const openBill = (kind: 'activate' | 'renew') => {
     setF({ amount: '', note: '' });
-    setErr(null);
     setBill(kind);
   };
-  const closeBill = () => {
-    if (busy) return;
-    setBill(null);
-    setF({ amount: '', note: '' });
-    setErr(null);
-  };
-
-  const run = async (fn: () => Promise<unknown>, ok: string, inline = false) => {
-    setBusy(true);
-    setErr(null);
-    try {
-      await fn();
-      toast(ok);
-      setBill(null);
-      setOff(false);
-      setF({ amount: '', note: '' });
-      setErr(null);
-      onChanged();
-    } catch (e) {
-      const msg = e instanceof ApiError ? e.message : 'Gagal menyimpan. Coba lagi.';
-      if (inline) setErr(msg);
-      else toast(msg, 'error');
-    } finally {
-      setBusy(false);
-    }
-  };
-  const body = () => ({ amountIdr: f.amount ? Number(f.amount) : undefined, note: f.note.trim() || undefined });
+  async function savePeriod() {
+    await post(`/platform/tenants/${row.id}/${bill}`, { amountIdr: f.amount ? Number(f.amount) : undefined, note: f.note.trim() || undefined });
+    toast(bill === 'activate' ? 'Sekolah diaktifkan, 6 bulan dihitung dari sekarang' : 'Diperpanjang 6 bulan');
+    setBill(null); onChanged();
+  }
+  async function deactivate() {
+    await post(`/platform/tenants/${row.id}/deactivate`, { note: 'Dinonaktifkan oleh pengelola' });
+    toast('Sekolah dinonaktifkan'); setOff(false); onChanged();
+  }
 
   const s = row.state;
   const needsDecision = s === 'PERLU_KONFIRMASI' || s === 'JATUH_TEMPO';
@@ -145,33 +125,10 @@ export function SchoolActions({ row, onChanged, big }: { row: Pick<SchoolRow, 'i
         </>)}
       </div>
 
-      <Drawer
-        open={bill !== null}
-        busy={busy}
-        title={bill === 'activate' ? `Aktifkan ${row.name}` : `Perpanjang ${row.name}`}
-        subtitle={bill === 'activate' ? 'Aktivasi layanan 6 bulan kalender' : 'Perpanjangan masa layanan 6 bulan kalender'}
-        onClose={closeBill}
-        footer={
-          <div className="flex items-center justify-end gap-2.5">
-            <button type="button" className="btn-ghost" disabled={busy} onClick={closeBill}>Batal</button>
-            <button
-              type="button"
-              className="btn-primary"
-              disabled={busy}
-              onClick={() => run(
-                () => post(`/platform/tenants/${row.id}/${bill === 'activate' ? 'activate' : 'renew'}`, body()),
-                bill === 'activate' ? 'Sekolah diaktifkan, 6 bulan dihitung dari sekarang' : 'Diperpanjang 6 bulan',
-                true,
-              )}
-            >
-              {busy ? 'Menyimpan…' : bill === 'activate' ? 'Aktifkan sekarang' : 'Perpanjang 6 bulan'}
-            </button>
-          </div>
-        }
-      >
-        <div className="space-y-5">
-          {err && <ErrorBox message={err} />}
-
+      {bill && <FormDrawer title={bill === 'activate' ? 'Aktifkan sekolah' : 'Perpanjang layanan'} subtitle={row.name}
+        onClose={() => setBill(null)} onSubmit={savePeriod} requireClick
+        submitLabel={bill === 'activate' ? 'Aktifkan sekarang' : 'Perpanjang 6 bulan'}>
+        <FormSection title="Masa layanan 6 bulan" icon="cal">
           <div className="rounded-2xl bg-canvas border border-line p-4 space-y-2.5 text-sm">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <span className="font-bold truncate">{row.name}</span>
@@ -208,18 +165,20 @@ export function SchoolActions({ row, onChanged, big }: { row: Pick<SchoolRow, 'i
             </span>
           </div>
 
+        </FormSection>
+        <FormSection title="Pembayaran" icon="doc">
           <Field label="Nominal dibayar (Rp)" hint="Opsional. Dipakai untuk grafik pendapatan.">
-            <input type="number" min={0} inputMode="numeric" className="input" disabled={busy} value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} placeholder="Contoh: 2500000" />
+            <input type="number" min={0} inputMode="numeric" className="input" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} placeholder="Contoh: 2500000" />
           </Field>
           <Field label="Catatan" hint="Opsional, misalnya nomor referensi transfer.">
-            <input className="input" maxLength={300} disabled={busy} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="Contoh: Transfer BCA #12345" />
+            <input className="input" maxLength={300} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="Contoh: Transfer BCA #12345" />
           </Field>
-        </div>
-      </Drawer>
+        </FormSection>
+      </FormDrawer>}
 
       <Confirm open={off} danger title={`Nonaktifkan ${row.name}?`} confirmLabel="Ya, nonaktifkan"
         text="Berlaku seketika, meskipun masa layanan belum habis. Sekolah dan SEMUA penggunanya (admin, kepala sekolah, guru) langsung tidak bisa masuk, dan pesan WhatsApp ke orang tua dihentikan. Data tidak dihapus dan bisa diaktifkan kembali kapan saja."
-        onClose={() => setOff(false)} onConfirm={() => run(() => post(`/platform/tenants/${row.id}/deactivate`, { note: 'Dinonaktifkan oleh pengelola' }), 'Sekolah dinonaktifkan')} />
+        onClose={() => setOff(false)} onConfirm={deactivate} />
     </>
   );
 }

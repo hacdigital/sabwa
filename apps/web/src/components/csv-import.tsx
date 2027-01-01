@@ -1,30 +1,53 @@
 'use client';
 import { useState } from 'react';
-import { post } from '@/lib/api';
-import { useToast } from './ui';
+import { ApiError, post } from '@/lib/api';
+import { FormDrawer, FormSection } from './form-drawer';
+import { Field, useToast } from './ui';
 
-/** Impor CSV all-or-nothing: bila ada baris salah, tidak ada yang tersimpan dan daftar kesalahan ditampilkan. */
-export function CsvImport({ endpoint, columns, sample, onDone }: { endpoint: string; columns: string; sample: string; onDone: (r: any) => void }) {
+export function CsvImport({ title, endpoint, columns, sample, onDone, onClose }: {
+  title: string; endpoint: string; columns: string; sample: string; onDone: (r: any) => void; onClose: () => void;
+}) {
   const toast = useToast();
   const [csv, setCsv] = useState('');
   const [errors, setErrors] = useState<{ row: number; message: string }[]>([]);
-  const [busy, setBusy] = useState(false);
+  const [reading, setReading] = useState(false);
 
   async function submit() {
-    setBusy(true); setErrors([]);
-    try { const r = await post(endpoint, { csv }); toast(`${r.created} data diimpor`); onDone(r); }
-    catch (e: any) {
-      const errs = (e.details as any)?.errors;
-      if (Array.isArray(errs)) setErrors(errs); else toast(e.message, 'error');
-    } finally { setBusy(false); }
+    setErrors([]);
+    try {
+      const result = await post(endpoint, { csv });
+      toast(result.note ?? `${result.created} data diimpor`);
+      onDone(result);
+    } catch (e) {
+      const rows = e instanceof ApiError ? (e.details as { errors?: unknown })?.errors : null;
+      if (!Array.isArray(rows) || !rows.length) throw e;
+      setErrors(rows);
+    }
   }
   return (
-    <div className="space-y-4">
-      <p className="text-sm text-muted">Kolom: <strong>{columns}</strong>. Baris pertama adalah judul kolom. Bila ada satu baris salah, seluruh impor dibatalkan.</p>
-      <input type="file" accept=".csv,text/csv" aria-label="Pilih file CSV" className="input" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setCsv(await f.text()); }} />
-      <textarea className="input min-h-[140px] font-mono text-sm" placeholder={sample} value={csv} onChange={(e) => setCsv(e.target.value)} aria-label="Isi CSV" />
-      {errors.length > 0 && <div role="alert" className="rounded-2xl bg-[#FDEDEC] text-[#8E2620] p-4 text-sm"><p className="font-bold mb-1">Impor dibatalkan. Perbaiki:</p><ul className="list-disc pl-5 max-h-40 overflow-y-auto">{errors.map((x, i) => <li key={i}>Baris {x.row}: {x.message}</li>)}</ul></div>}
-      <div className="text-right"><button className="btn-primary" disabled={busy || !csv.trim()} onClick={submit}>{busy ? 'Mengimpor…' : 'Impor'}</button></div>
-    </div>
+    <FormDrawer title={title} subtitle="Pilih berkas atau tempel isi CSV." onClose={onClose}
+      onSubmit={submit} disabled={reading || !csv.trim()} submitLabel="Impor" busyLabel="Mengimpor…">
+      <FormSection title="Data CSV" icon="doc">
+        <p className="text-sm text-muted break-words">Gunakan judul kolom berikut pada baris pertama.</p>
+        <p className="rounded-2xl bg-canvas border border-line p-3 text-sm font-semibold break-words">{columns}</p>
+        <Field label="Berkas CSV">
+          <input type="file" accept=".csv,text/csv" className="input min-w-0 py-2 text-sm" disabled={reading} onChange={async e => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            setErrors([]); setCsv(''); setReading(true);
+            try { setCsv(await file.text()); }
+            catch { setErrors([{ row: 0, message: 'Berkas tidak dapat dibaca.' }]); }
+            finally { setReading(false); }
+          }} />
+        </Field>
+        <Field label="Isi CSV" hint="Jika ada baris yang salah, seluruh impor dibatalkan.">
+          <textarea className="input min-h-[140px] py-3 font-mono text-sm" disabled={reading} placeholder={sample} value={csv}
+            onChange={e => { setCsv(e.target.value); setErrors([]); }} />
+        </Field>
+        {errors.length > 0 && <ul role="alert" className="rounded-2xl bg-[#FDEDEC] text-[#8E2620] p-4 text-sm max-h-40 overflow-y-auto break-words">
+          {errors.map((x, i) => <li key={i}>{x.row ? `Baris ${x.row} · ` : ''}{x.message}</li>)}
+        </ul>}
+      </FormSection>
+    </FormDrawer>
   );
 }

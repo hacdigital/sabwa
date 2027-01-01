@@ -3,16 +3,16 @@ import { BRAND } from '@/lib/brand';
 import Link from 'next/link';
 import { useState } from 'react';
 import { ApiError, patch, useApi } from '@/lib/api';
-import { Badge, ErrorBox, LoadingBlock, Modal, PageHeader, useToast } from '@/components/ui';
+import { Badge, ErrorBox, Field, LoadingBlock, PageHeader, useToast } from '@/components/ui';
+import { FormDrawer, FormSection } from '@/components/form-drawer';
 import { Icon } from '@/components/icons';
-import { NewSchoolModal } from '@/components/platform/new-school';
+import { NewSchoolDrawer, slugify } from '@/components/school-drawer';
 import { fmtDateTime } from '@/lib/format';
 
 const STATUS = ['BARU', 'DIHUBUNGI', 'DEMO', 'AKTIF', 'DITOLAK'];
 const TONE: Record<string, 'blue' | 'amber' | 'green' | 'red' | 'gray'> = { BARU: 'blue', DIHUBUNGI: 'amber', DEMO: 'amber', AKTIF: 'green', DITOLAK: 'gray' };
 const LABEL: Record<string, string> = { BARU: 'Baru', DIHUBUNGI: 'Sudah dihubungi', DEMO: 'Demo', AKTIF: 'Aktif', DITOLAK: 'Ditolak' };
 const LEVEL: Record<string, string> = { SD_MI: 'SD/MI', SMP_MTS: 'SMP/MTs', SMA_MA: 'SMA/MA', SMK: 'SMK', PONDOK: 'Pondok', LAINNYA: 'Lainnya' };
-const slug = (n: string) => n.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50);
 const wa = (p: string) => `https://wa.me/${String(p).replace(/\D/g, '')}`;
 
 export default function PendaftarPage() {
@@ -66,19 +66,27 @@ export default function PendaftarPage() {
               <div className="flex flex-wrap gap-2 mt-4 pt-4 border-t border-line">
                 <button className="btn-ghost !min-h-[40px] !px-3 !text-sm" onClick={() => setNote({ id: r.id, name: r.schoolName, draft: r.handledNote ?? '' })}><Icon name="pencil" size={16} />Catatan internal</button>
                 {r.tenantId
-                  ? <Link href={`/platform/sekolah/${r.tenantId}`} className="btn-primary !min-h-[40px] !px-3 !text-sm"><Icon name="school" size={16} />Buka sekolah</Link>
-                  : <button className="btn-primary !min-h-[40px] !px-3 !text-sm" onClick={() => setMake({ registrationId: r.id, name: r.schoolName, slug: slug(r.schoolName), npsn: r.npsn, adminName: r.picName, adminEmail: r.picEmail, phone: r.schoolPhone ?? '', address: `${r.address}, ${r.district}, ${r.city}, ${r.province} ${r.postalCode}` })}><Icon name="plus" size={16} />Buat sekolah dari pendaftar ini</button>}
+                  ? <Link href={`/platform/sekolah/${r.tenantId}`} className="btn-primary !min-h-[40px] !px-3 !text-sm"><Icon name="school" size={16} />Rincian Data sekolah</Link>
+                  : <button className="btn-primary !min-h-[40px] !px-3 !text-sm" onClick={() => setMake({ registrationId: r.id, name: r.schoolName, slug: slugify(r.schoolName), npsn: r.npsn, adminName: r.picName, adminEmail: r.picEmail, phone: r.schoolPhone ?? '', address: `${r.address}, ${r.district}, ${r.city}, ${r.province} ${r.postalCode}` })}><Icon name="plus" size={16} />Buat sekolah dari pendaftar ini</button>}
               </div>
             </article>
           ))}
         </div>
       )}
 
-      <Modal open={!!note} title={`Catatan · ${note?.name ?? ''}`} onClose={() => setNote(null)}>
-        {note && <div className="space-y-4"><textarea className="input py-3 min-h-[120px]" maxLength={1000} value={note.draft} onChange={(e) => setNote({ ...note, draft: e.target.value })} aria-label="Catatan internal" placeholder="Mis. sudah ditelepon, janji bayar Jumat." />
-          <div className="text-right"><button className="btn-primary" onClick={async () => { try { await patch(`/platform/registrations/${note.id}`, { handledNote: note.draft }); setNote(null); list.reload(); } catch (e) { toast(e instanceof ApiError ? e.message : 'Gagal', 'error'); } }}>Simpan</button></div></div>}
-      </Modal>
-      <NewSchoolModal open={!!make} preset={make ?? undefined} onClose={() => setMake(null)} onDone={list.reload} />
+      {note && <FormDrawer title="Catatan pendaftar" subtitle={note.name} onClose={() => setNote(null)}
+        submitLabel="Simpan perubahan" onSubmit={async () => {
+          await patch(`/platform/registrations/${note.id}`, { handledNote: note.draft });
+          setNote(null); list.reload(); toast('Catatan tersimpan');
+        }}>
+        <FormSection title="Tindak lanjut" icon="doc">
+          <Field label="Catatan internal">
+            <textarea className="input py-3 min-h-[160px]" maxLength={1000} value={note.draft}
+              onChange={e => setNote({ ...note, draft: e.target.value })} placeholder="Misalnya, sudah ditelepon dan akan membayar hari Jumat." />
+          </Field>
+        </FormSection>
+      </FormDrawer>}
+      <NewSchoolDrawer open={!!make} preset={make ?? undefined} onClose={() => setMake(null)} onDone={list.reload} />
     </>
   );
 }
